@@ -1,0 +1,15 @@
+node_modules
+.env
+.DS_Store
+dist/
+
+# Data and outputs stay out of git: videos, the previews of the client, model outputs.
+exp/
+auto_preview/
+*.hwp
+*.hwpx
+*.hwpx.bak
+*.mp3
+*.mp4
+*.pcm
+*_work/

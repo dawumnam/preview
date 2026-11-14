@@ -1,0 +1,65 @@
+# CLAUDE.md
+
+Guidance for Claude Code in this repository.
+
+## What this is
+
+The preview writer: the video of a day of raw footage goes in, the preview document (프리뷰 노트, HWPX and text) comes out. It is an experiment. Read `previewgen/README.md` before you change the method. It has every measurement of four rounds of work, and `previewgen/study/` has the scripts that made them.
+
+## Commands
+
+Run all commands from the project root. Bun reads `GEMINI_API_KEY` from `.env` (a link to `../preview-translation/.env`). Never print the content of `.env`.
+
+```bash
+bun previewgen/run.ts <video>.mp4 --template <earlier preview .hwp|.hwpx> --out <dir> [--reference <human preview .hwpx>]
+bun test                                    # 17 tests
+bunx tsc --noEmit -p .                      # type check
+bun previewgen/score.ts <windows.json> <human preview .hwpx> [--list]             # score a saved run, no model call
+bun previewgen/study/peek.ts <id> <work dir | gen.json> <from s> <to s> [--shots]   # human preview and machine log side by side
+bun previewgen/study/dev_run.ts <tag>                                             # the watch step on the test stretches (about 1.6 USD)
+bun previewgen/study/dev_eval.ts <tag>=<id>:<file>,...                            # score those runs
+```
+
+A run of `run.ts` costs about 1.2 USD for each hour of video (`gemini-4-argon`, November 2026 price; it doubles on 1 December 2026). A second run on the same output directory uses the saved windows and costs a few cents.
+
+## Data (not in git)
+
+- `exp/previewgen/media/<id>.mp4`: links to the nine Georgia videos in `~/Downloads/georgia_before_translation/` (24.4 hours).
+- `exp/previewgen/gt/<id>.hwpx`: the human previews. `scores/<id>.txt`: the ffmpeg scene score of each frame.
+- `exp/previewgen/out4/`: the current full runs of 1022 and 1103. `out/`, `out2/`: runs of the earlier rounds. `p5/`: the test stretches of the fourth round. `p6/`: the picture-only pass of 1103 and the editor outputs.
+- `auto_preview/`: sample documents for the user.
+- Python study scripts (`previewgen/study/py/`): run them with `python3 -I`; the packages are in `requirements.txt` there.
+
+## What the user decided (November 2026)
+
+- The target is 95% alignment of the scene titles and of the shot lines with a timecode. Below that, the user does not call the tool fully automated.
+- One writer made all nine previews. There is no written guideline, and no footage that two writers previewed.
+- Editors do not accept more shot lines than the writer makes.
+- Timecode lines must stand where the writer puts them. The layout with one head line for each camera file (`--by-camera-file`) is not the target.
+- Mind the cost. About 31.5 USD are spent on the user's Gemini key. Say the expected cost before a run above a few USD, and report what was spent.
+
+## What is known
+
+- How the writer works: in talk (interview, tour, host to camera) the speech lines carry the timecodes and there are nearly no shot lines; in an activity the writer makes a shot line with the timecode first, then the speech lines with no timecode, about every 10 to 20 s; after a camera cut a shot line comes in 88% of the cases.
+- At about the writer's count of shot lines, 70 to 77% of the lines stand at the writer's places. Two runs of the same prompt agree with each other at 83%. Lines at a camera cut: 87 to 94% found.
+- No gain from: a learned line selector, rules by hand, votes of two runs, a picture-only pass as a filler, an editor step with example pairs from one or from seven episodes, example clips in the request.
+- Scene starts: about 70% found, with 1.3 to 1.7 times the writer's count of scenes.
+
+## Test discipline
+
+- Tuning material: 1023, and the stretches in `previewgen/study/dev_eval.ts` (85 minutes from seven episodes).
+- 1022: test episode of rounds 2 to 4. Do not read its differences line by line when you tune.
+- 1103: clean test of round 4 (used once). Its misses were read after that.
+- 1024, 1025, 1028, 1029, 1104, 1105: only 10 minutes of each went through the model (17.7 hours did not). Use them for the next clean test.
+- Examples in prompts are made up. Do not copy lines of a human preview into a prompt that is tested on that preview.
+
+## Open
+
+1. The bar for the shot lines inside a recording. The proposal to the user: a person previews 15 minutes of one episode again without the first preview; the agreement of the two previews is the real bar.
+2. Activity footage gets too few shot lines (1103: 0.69 times the writer's count).
+3. Scene starts and their count.
+4. Speech in footage where several locals talk to each other (1103: 68% of the Korean lines found).
+
+## Origin
+
+The code comes from the repository `preview-translation`, branch `preview-gen-experiment` (last commit `760d0c9`); the commit history of the experiment is there. `src/` has the four files that the code shares with the translator. A change to one of them does not reach the translator.
