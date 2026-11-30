@@ -15,6 +15,7 @@ import { callJson, usageReport } from "../src/llm";
 import { clipPart, makeClip } from "./clip";
 import { detectCuts, loudness, planWindows, type PlannedWindow } from "./cuts";
 import { loadGt, type PreviewLine } from "./gt";
+import { limits, parseThinking, type Thinking } from "./limits";
 import { buildLogPrompt, LOG_SCHEMA, type RawWindow } from "./prompt";
 
 export interface Person {
@@ -34,7 +35,7 @@ export interface WindowOut extends PlannedWindow {
 
 export interface GenSettings {
   model: string;
-  thinking: "LOW" | "MEDIUM" | "HIGH";
+  thinking: Thinking;
   /** Frames per second that the model looks at. */
   fps: number;
   /** Media resolution: LOW, MEDIUM or HIGH. */
@@ -209,8 +210,7 @@ export async function watch(media: string, workDir: string, s: GenSettings, from
         schema: LOG_SCHEMA,
         thinkingLevel: s.thinking,
         config: { mediaResolution: `MEDIA_RESOLUTION_${s.res}` },
-        timeoutMs: 300_000,
-        hedgeAfterMs: [90_000],
+        ...limits("watch", s.thinking),
         attempts: 3,
         label: `window ${p.start}-${p.end}`,
       });
@@ -242,7 +242,7 @@ async function main() {
   }
   const settings: GenSettings = {
     model: arg("model", DEFAULT_SETTINGS.model)!,
-    thinking: arg("thinking", DEFAULT_SETTINGS.thinking) as GenSettings["thinking"],
+    thinking: parseThinking(arg("thinking"), DEFAULT_SETTINGS.thinking),
     fps: parseFloat(arg("fps", String(DEFAULT_SETTINGS.fps))!),
     res: arg("res", DEFAULT_SETTINGS.res)!,
     window: parseFloat(arg("window", String(DEFAULT_SETTINGS.window))!),

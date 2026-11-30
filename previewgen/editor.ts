@@ -11,6 +11,7 @@
 // and if it shows its TC.
 import { callJson } from "../src/llm";
 import type { GtLine, PreviewLine } from "./gt";
+import { limits, type Thinking } from "./limits";
 
 export interface EditExample {
   /** What kind of footage this is, in a few words. */
@@ -121,7 +122,7 @@ export async function editLines(
   model: string,
   fallback: (chunk: PreviewLine[]) => PreviewLine[],
   chunkSec = 420,
-  thinkingLevel: "LOW" | "MEDIUM" | "HIGH" = "HIGH",
+  thinkingLevel: Thinking = "HIGH",
 ): Promise<EditResult> {
   const chunks: PreviewLine[][] = [];
   let cur: PreviewLine[] = [];
@@ -145,8 +146,7 @@ export async function editLines(
         parts: [{ text: buildEditPrompt(examples, chunk, 1) }],
         schema: EDIT_SCHEMA,
         thinkingLevel,
-        timeoutMs: 180_000,
-        hedgeAfterMs: [60_000],
+        ...limits("edit", thinkingLevel),
         attempts: 3,
         label: `edit ${Math.round(chunk[0].tc ?? 0)}`,
       });
