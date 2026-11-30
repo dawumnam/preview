@@ -110,7 +110,7 @@ export function exampleParts(file: string, workDir: string, s: GenSettings): Pro
   return exampleCache.get(key)!;
 }
 
-export const DEFAULT_SETTINGS: GenSettings = { model: "gemini-4-neon", thinking: "LOW", fps: 1, res: "LOW", window: 300, about: "", cast: "", tag: "" };
+export const DEFAULT_SETTINGS: GenSettings = { model: "gemini-4-neon", thinking: "HIGH", fps: 1, res: "LOW", window: 300, about: "", cast: "", tag: "" };
 
 export interface GenFile {
   media: string;

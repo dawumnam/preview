@@ -122,7 +122,7 @@ export function applyScenes(lines: PreviewLine[], answer: SceneAnswer | undefine
 
 export async function addScenes(lines: PreviewLine[], model: string, levels: 1 | 2 = 1): Promise<PreviewLine[]> {
   if (!lines.length) return lines;
-  const r = await callJson<SceneAnswer>({ model, parts: [{ text: buildScenePrompt(lines, levels) }], schema: SCENE_SCHEMA, thinkingLevel: "MEDIUM", timeoutMs: 240_000, hedgeAfterMs: [90_000], label: "scenes" });
+  const r = await callJson<SceneAnswer>({ model, parts: [{ text: buildScenePrompt(lines, levels) }], schema: SCENE_SCHEMA, thinkingLevel: "HIGH", timeoutMs: 240_000, hedgeAfterMs: [90_000], label: "scenes" });
   if (!r.value?.scenes?.length) console.error(`NOTE: no answer for the scenes (${r.error ?? r.blocked ?? "empty"}); the document has one scene.`);
   return applyScenes(lines, r.value, levels);
 }

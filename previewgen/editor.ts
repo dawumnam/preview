@@ -121,7 +121,7 @@ export async function editLines(
   model: string,
   fallback: (chunk: PreviewLine[]) => PreviewLine[],
   chunkSec = 420,
-  thinkingLevel: "LOW" | "MEDIUM" | "HIGH" = "LOW",
+  thinkingLevel: "LOW" | "MEDIUM" | "HIGH" = "HIGH",
 ): Promise<EditResult> {
   const chunks: PreviewLine[][] = [];
   let cur: PreviewLine[] = [];

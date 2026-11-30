@@ -63,7 +63,7 @@ For each human line below, the machine lines of the same half minute are listed.
 Be strict: when in doubt between two labels, take the lower one. Give the letter of the machine line that fits best.
 
 ${body}`;
-      const r = await callJson<{ items: { n: number; label: string; line: string }[] }>({ model: "gemini-4-neon", parts: [{ text: prompt }], schema: SCHEMA, thinkingLevel: "LOW", timeoutMs: 120_000, hedgeAfterMs: [40_000], label: `judge ${name}` });
+      const r = await callJson<{ items: { n: number; label: string; line: string }[] }>({ model: "gemini-4-neon", parts: [{ text: prompt }], schema: SCHEMA, thinkingLevel: "HIGH", timeoutMs: 120_000, hedgeAfterMs: [40_000], label: `judge ${name}` });
       for (const x of r.value?.items ?? []) labels.set(x.n, x.label);
     }),
   );

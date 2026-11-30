@@ -45,7 +45,7 @@ await Promise.all(
       // Examples: two other episodes, never the one under test.
       const others = ALL.filter((x) => x !== id);
       const prompt = buildScenePromptV(variant, b.lines, others.map((x) => bodies.get(x)!), id);
-      const r = await callJson<typeof ans>({ model, parts: [{ text: prompt }], schema: SCENE_SCHEMA_V, thinkingLevel: "MEDIUM", timeoutMs: 240_000, hedgeAfterMs: [90_000], label: `scenes ${id}` });
+      const r = await callJson<typeof ans>({ model, parts: [{ text: prompt }], schema: SCENE_SCHEMA_V, thinkingLevel: "HIGH", timeoutMs: 240_000, hedgeAfterMs: [90_000], label: `scenes ${id}` });
       if (!r.value) {
         console.log(`${id}: no answer (${r.error ?? r.blocked})`);
         return;

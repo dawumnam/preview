@@ -57,7 +57,7 @@ console.log(`--- ${tid}: clock rule`);
 console.log(short(score(placeTc(machine, RHYTHM), gt, ranges, false, target.cuts)));
 
 const t0 = performance.now();
-const r = await editLines(machine, examples, arg("model", "gemini-4-neon")!, (c) => placeTc(c, RHYTHM), 420, arg("thinking", "LOW") as "LOW");
+const r = await editLines(machine, examples, arg("model", "gemini-4-neon")!, (c) => placeTc(c, RHYTHM), 420, arg("thinking", "HIGH") as "HIGH");
 console.log(`--- ${tid}: editor with examples from ${eid} (${((performance.now() - t0) / 1000).toFixed(0)} s, chunks with no answer: ${r.failed})`);
 console.log(short(score(r.lines, gt, ranges, false, target.cuts)));
 console.log(JSON.stringify(usageReport()));
