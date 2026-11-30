@@ -3,7 +3,7 @@
 //
 // CLI, for tests on a part of a video:
 //   bun previewgen/gen.ts <video> --out <file.json> [--from s] [--to s] [--window 300]
-//       [--model gemini-4-argon] [--thinking LOW|MEDIUM|HIGH] [--fps 1] [--res LOW|MEDIUM|HIGH]
+//       [--model gemini-4-neon] [--thinking LOW|MEDIUM|HIGH] [--fps 1] [--res LOW|MEDIUM|HIGH]
 //       [--about "<text>"] [--cast "<text>"] [--tag <name>]
 //
 // All windows go to the model at the same time. A window that is already in
@@ -110,7 +110,7 @@ export function exampleParts(file: string, workDir: string, s: GenSettings): Pro
   return exampleCache.get(key)!;
 }
 
-export const DEFAULT_SETTINGS: GenSettings = { model: "gemini-4-argon", thinking: "LOW", fps: 1, res: "LOW", window: 300, about: "", cast: "", tag: "" };
+export const DEFAULT_SETTINGS: GenSettings = { model: "gemini-4-neon", thinking: "LOW", fps: 1, res: "LOW", window: 300, about: "", cast: "", tag: "" };
 
 export interface GenFile {
   media: string;

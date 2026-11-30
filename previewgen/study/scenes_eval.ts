@@ -11,7 +11,7 @@ const ROOT = "exp/previewgen";
 const ALL = ["1022", "1023", "1024", "1025", "1028", "1029", "1103", "1104", "1105"];
 const variant = (process.argv[2] ?? "base") as Variant;
 const ids = process.argv.slice(3).length ? process.argv.slice(3) : ALL;
-const model = process.env.SCENE_MODEL ?? "gemini-4-argon";
+const model = process.env.SCENE_MODEL ?? "gemini-4-neon";
 
 export interface Body {
   lines: GtLine[];

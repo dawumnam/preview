@@ -12,7 +12,7 @@ bun previewgen/run.ts <video>.mp4 --template <earlier>.hwpx --out <dir> --refere
 bun test
 ```
 
-Run it from this directory. It needs `bun`, `ffmpeg`, `GEMINI_API_KEY` in `.env`, and for a `.hwp` template the Homebrew OpenJDK. One hour of video costs about 1.2 USD at the November 2026 price of `gemini-4-argon` (the price doubles on 1 December 2026).
+Run it from this directory. It needs `bun`, `ffmpeg`, `GEMINI_API_KEY` in `.env`, and for a `.hwp` template the Homebrew OpenJDK. One hour of video costs about 1.8 USD with `gemini-4-neon`. This is an estimate: the token counts of the `gemini-4-argon` runs (1.2 USD for each hour) at the November 2026 price of `gemini-4-neon`.
 
 ## What is where
 

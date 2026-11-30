@@ -14,7 +14,7 @@ bun previewgen/run.ts <video>.mp4 --template <earlier>.hwpx --out <dir> --refere
 Run it from the project root (bun reads `GEMINI_API_KEY` from `.env`). It needs `ffmpeg`, and for a `.hwp` template the Homebrew OpenJDK (`brew install openjdk`; `tools/hwp2hwpx` converts `.hwp` to `.hwpx`).
 
 - `<dir>/<id>_preview.hwpx` and `.txt`: the document as a flat list, like the human previews. `<id>` is the first four digits in the name of the video.
-- `--shot-pass`: adds the shot lines of a picture-only pass (`gemini-3.8-flash`). More of the writer's shot lines are found, but the document has up to 1.6 times the writer's count (see the fourth round below).
+- `--shot-pass`: adds the shot lines of a picture-only pass (`gemini-4-hydrogen`). More of the writer's shot lines are found, but the document has up to 1.6 times the writer's count (see the fourth round below).
 - `--notes fewer`: fewer shot lines inside a take (see the third round below).
 - `--scene-levels 2`: scenes on two levels (place, then activity), with two times as many scene lines.
 - `--by-camera-file`: also writes `<id>_preview_by_camera_file.hwpx` and `.txt`, with one head line for each camera file (see below). It is not the target layout.
@@ -27,7 +27,7 @@ Run it from the project root (bun reads `GEMINI_API_KEY` from `.env`). It needs 
 
 ```
 video ──► cuts (ffmpeg scene score, no model) ──► windows of about 5 minutes that start at a cut
-      ──► for each window: a small mp4 (2 frames per second, 16 kHz mono) to gemini-4-argon, all at the same time
+      ──► for each window: a small mp4 (2 frames per second, 16 kHz mono) to gemini-4-neon, all at the same time
               the model returns shots, turns (speaker, language, Korean words) and a tag for each turn
       ──► one label for one local person (text call)
       ──► house style, by code: talk off the record → 디렉, TC rules

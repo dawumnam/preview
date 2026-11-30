@@ -2,7 +2,7 @@
 //
 //   bun previewgen/run.ts <video> --template <earlier preview .hwp|.hwpx> [--id 1023] [--out <dir>]
 //       [--about "<place and subject of the shoot>"] [--reference <human preview .hwpx>] [--fresh]
-//       [--shot-pass] [--shot-model gemini-3.8-flash] [--notes fewer] [--scene-levels 2] [--by-camera-file]
+//       [--shot-pass] [--shot-model gemini-4-hydrogen] [--notes fewer] [--scene-levels 2] [--by-camera-file]
 //
 // Writes <out>/<id>_preview (.hwpx, .txt): the flat list of the human
 // previews. All other files go to <out>/<id>_preview_work/. Without
@@ -33,10 +33,10 @@ import { addScenes, applyScenes, buildScenePrompt, type SceneAnswer } from "./sc
 import { formatScore, score, scoreScenes } from "./score";
 import { documentRows, writeHwpx, writeTxt } from "./write";
 
-/** List prices in USD for 1M tokens, November 2026 (input, output). Argon doubles on 2026-12-01, Flash on 2027-01-01. */
+/** List prices in USD for 1M tokens, read on 2026-11-30 (input, output). */
 const PRICE: Record<string, [number, number]> = {
-  "gemini-4-argon": [2.0, 10.0],
-  "gemini-3.8-flash": [0.75, 3.75],
+  "gemini-4-neon": [3.0, 15.0],
+  "gemini-4-hydrogen": [1.5, 7.5],
 };
 
 function arg(name: string, def?: string): string | undefined {
@@ -84,7 +84,7 @@ async function main() {
   const winPath = path.join(workDir, "windows.json");
   const shotPath = path.join(workDir, "shots.json");
   // The picture-only pass keeps the shot rules of the second round: it is there to add lines.
-  const shotSettings: GenSettings = { ...settings, model: arg("shot-model", "gemini-3.8-flash")!, only: "shots", rules: "round2" };
+  const shotSettings: GenSettings = { ...settings, model: arg("shot-model", "gemini-4-hydrogen")!, only: "shots", rules: "round2" };
   const withShots = process.argv.includes("--shot-pass");
   const [main, extra] = await Promise.all([
     watch(media, workDir, settings, 0, Infinity, saved(winPath, settings)),

@@ -70,7 +70,7 @@ await Promise.all(
         sets
           .filter(([name]) => !only || only === name)
           .map(async ([name, ex]) => {
-            const r = await editLines(all.lines, ex, "gemini-4-argon", (c) => placeTc(c, RHYTHM), 420, "LOW");
+            const r = await editLines(all.lines, ex, "gemini-4-neon", (c) => placeTc(c, RHYTHM), 420, "LOW");
             results.push([`editor, pairs from ${name === "one" ? "one episode (25 min)" : "seven episodes (85 min)"}${r.failed ? `, ${r.failed} chunks with no answer` : ""}`, r.lines]);
             if (saveDir) fs.writeFileSync(`${saveDir}/${id}_editor_${name}.json`, JSON.stringify({ lines: r.lines, cuts: all.cuts, dur: all.dur }, null, 1));
           }),

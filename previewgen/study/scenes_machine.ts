@@ -18,7 +18,7 @@ await Promise.all(
   args.map(async (a) => {
     const [id, file] = [a.slice(0, a.indexOf(":")), a.slice(a.indexOf(":") + 1)];
     const lines = (JSON.parse(fs.readFileSync(file, "utf-8")).lines as PreviewLine[]).filter((l) => l.kind !== "scene");
-    const out = await addScenes(lines, "gemini-4-argon", levels);
+    const out = await addScenes(lines, "gemini-4-neon", levels);
     const gt = loadGt(`exp/previewgen/gt/${id}.hwpx`);
     const s = scoreScenes(out, gt);
     const wide = scoreScenes(out, gt, 90);

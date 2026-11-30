@@ -20,7 +20,7 @@ bun previewgen/study/dev_run.ts <tag>                                           
 bun previewgen/study/dev_eval.ts <tag>=<id>:<file>,...                            # score those runs
 ```
 
-A run of `run.ts` costs about 1.2 USD for each hour of video (`gemini-4-argon`, November 2026 price; it doubles on 1 December 2026). A second run on the same output directory uses the saved windows and costs a few cents.
+A run of `run.ts` costs about 1.8 USD for each hour of video with `gemini-4-neon`. This is an estimate: the token counts of the `gemini-4-argon` runs (1.2 USD for each hour) at the November 2026 price of `gemini-4-neon`. A second run on the same output directory uses the saved windows and costs a few cents.
 
 ## Data (not in git)
 
