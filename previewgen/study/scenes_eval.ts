@@ -5,6 +5,7 @@ import fs from "fs";
 import { callJson, usageReport } from "../../src/llm";
 import { clock } from "../../src/script";
 import { loadGt, type GtLine } from "../gt";
+import { limits } from "../limits";
 import { buildScenePromptV, SCENE_SCHEMA_V, type Variant } from "./scene_prompts";
 
 const ROOT = "exp/previewgen";
@@ -45,7 +46,7 @@ await Promise.all(
       // Examples: two other episodes, never the one under test.
       const others = ALL.filter((x) => x !== id);
       const prompt = buildScenePromptV(variant, b.lines, others.map((x) => bodies.get(x)!), id);
-      const r = await callJson<typeof ans>({ model, parts: [{ text: prompt }], schema: SCENE_SCHEMA_V, thinkingLevel: "HIGH", timeoutMs: 240_000, hedgeAfterMs: [90_000], label: `scenes ${id}` });
+      const r = await callJson<typeof ans>({ model, parts: [{ text: prompt }], schema: SCENE_SCHEMA_V, thinkingLevel: "HIGH", ...limits("scenes", "HIGH"), label: `scenes ${id}` });
       if (!r.value) {
         console.log(`${id}: no answer (${r.error ?? r.blocked})`);
         return;

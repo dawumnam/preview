@@ -11,22 +11,30 @@ The preview writer: the video of a day of raw footage goes in, the preview docum
 Run all commands from the project root. Bun reads `GEMINI_API_KEY` from `.env` (a link to `../preview-translation/.env`). Never print the content of `.env`.
 
 ```bash
-bun previewgen/run.ts <video>.mp4 --template <earlier preview .hwp|.hwpx> --out <dir> [--reference <human preview .hwpx>]
-bun test                                    # 17 tests
+bun previewgen/run.ts <video>.mp4 --template <earlier preview .hwp|.hwpx> --out <dir> [--reference <human preview .hwpx>] [--thinking LOW|MEDIUM|HIGH]
+bun test                                    # 19 tests
 bunx tsc --noEmit -p .                      # type check
 bun previewgen/score.ts <windows.json> <human preview .hwpx> [--list]             # score a saved run, no model call
 bun previewgen/study/peek.ts <id> <work dir | gen.json> <from s> <to s> [--shots]   # human preview and machine log side by side
-bun previewgen/study/dev_run.ts <tag>                                             # the watch step on the test stretches (about 1.6 USD)
+bun previewgen/study/dev_run.ts <tag>                                             # the watch step on the test stretches (about 5.7 USD)
 bun previewgen/study/dev_eval.ts <tag>=<id>:<file>,...                            # score those runs
 ```
 
-A run of `run.ts` costs about 1.8 USD for each hour of video with `gemini-4-neon`. This is an estimate: the token counts of the `gemini-4-argon` runs (1.2 USD for each hour) at the November 2026 price of `gemini-4-neon`. A second run on the same output directory uses the saved windows and costs a few cents.
+A run of `run.ts` costs about 4.2 USD for each hour of video with `gemini-4-neon` and the thinking level HIGH (the default). This is the token count of one run: 1125, 183 minutes, 12.80 USD (12.24 USD for the watch step, 0.56 USD for the two text calls). Thinking tokens are 83% of the output.
+
+- The count has only the requests that gave an answer. In the 1125 run, 35 of the 38 windows had a first try with no answer. It is not checked if Gemini bills such requests. The cost line of a run shows how many requests gave no answer, and why.
+- The 5.7 USD for `dev_run.ts` is an estimate: 85 minutes at the 4.0 USD for each hour that the watch step of the 1125 run cost. It was about 1.6 USD with `gemini-4-argon` and the level LOW.
+- With `--thinking LOW` the estimate is 1.8 USD for each hour (the token counts of the `gemini-4-argon` runs at the price of `gemini-4-neon`; no run was made).
+- A second run on the same output directory with the same settings uses the saved windows and makes only the two text calls.
+- The time limits of the calls for each thinking level are in `previewgen/limits.ts`. No run has used the values for HIGH.
 
 ## Data (not in git)
 
 - `exp/previewgen/media/<id>.mp4`: links to the nine Georgia videos in `~/Downloads/georgia_before_translation/` (24.4 hours).
 - `exp/previewgen/gt/<id>.hwpx`: the human previews. `scores/<id>.txt`: the ffmpeg scene score of each frame.
 - `exp/previewgen/out4/`: the current full runs of 1022 and 1103. `out/`, `out2/`: runs of the earlier rounds. `p5/`: the test stretches of the fourth round. `p6/`: the picture-only pass of 1103 and the editor outputs.
+- `exp/previewgen/out_1125/`: the run of `1125아부루초 양치기.mp4` (30 November 2026). It is not a Georgia video, it has no human preview, and its template was the 1103 preview.
+- The decoded sound (`audio.pcm`) and the clips of the runs before `out4/` were deleted on 30 November 2026. A new run makes them again from the video with ffmpeg, with no model call.
 - `auto_preview/`: sample documents for the user.
 - Python study scripts (`previewgen/study/py/`): run them with `python3 -I`; the packages are in `requirements.txt` there.
 
@@ -36,7 +44,8 @@ A run of `run.ts` costs about 1.8 USD for each hour of video with `gemini-4-neon
 - One writer made all nine previews. There is no written guideline, and no footage that two writers previewed.
 - Editors do not accept more shot lines than the writer makes.
 - Timecode lines must stand where the writer puts them. The layout with one head line for each camera file (`--by-camera-file`) is not the target.
-- Mind the cost. About 31.5 USD are spent on the user's Gemini key. Say the expected cost before a run above a few USD, and report what was spent.
+- Mind the cost. About 44.3 USD are spent on the user's Gemini key (31.5 USD before the 1125 run, and 12.80 USD for it by the count of the run). Say the expected cost before a run above a few USD, and report what was spent.
+- The thinking level stays HIGH (30 November 2026, after the 1125 run cost 12.80 USD against an estimate of 5.5 USD).
 
 ## What is known
 

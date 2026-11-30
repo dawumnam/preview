@@ -17,6 +17,7 @@
 import { callJson } from "../src/llm";
 import { clock } from "../src/script";
 import type { PreviewLine } from "./gt";
+import { limits, type Thinking } from "./limits";
 
 export interface SceneAnswer {
   scenes: { first_line: number; level?: number; title: string }[];
@@ -120,9 +121,9 @@ export function applyScenes(lines: PreviewLine[], answer: SceneAnswer | undefine
   return out;
 }
 
-export async function addScenes(lines: PreviewLine[], model: string, levels: 1 | 2 = 1): Promise<PreviewLine[]> {
+export async function addScenes(lines: PreviewLine[], model: string, levels: 1 | 2 = 1, thinking: Thinking = "HIGH"): Promise<PreviewLine[]> {
   if (!lines.length) return lines;
-  const r = await callJson<SceneAnswer>({ model, parts: [{ text: buildScenePrompt(lines, levels) }], schema: SCENE_SCHEMA, thinkingLevel: "HIGH", timeoutMs: 240_000, hedgeAfterMs: [90_000], label: "scenes" });
+  const r = await callJson<SceneAnswer>({ model, parts: [{ text: buildScenePrompt(lines, levels) }], schema: SCENE_SCHEMA, thinkingLevel: thinking, ...limits("scenes", thinking), label: "scenes" });
   if (!r.value?.scenes?.length) console.error(`NOTE: no answer for the scenes (${r.error ?? r.blocked ?? "empty"}); the document has one scene.`);
   return applyScenes(lines, r.value, levels);
 }

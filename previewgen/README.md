@@ -18,6 +18,7 @@ Run it from the project root (bun reads `GEMINI_API_KEY` from `.env`). It needs 
 - `--notes fewer`: fewer shot lines inside a take (see the third round below).
 - `--scene-levels 2`: scenes on two levels (place, then activity), with two times as many scene lines.
 - `--by-camera-file`: also writes `<id>_preview_by_camera_file.hwpx` and `.txt`, with one head line for each camera file (see below). It is not the target layout.
+- `--thinking LOW|MEDIUM|HIGH`: the thinking level of all model calls. The default is HIGH. A lower level costs less (see the run of 1125 below). A run with another level does not use the saved windows.
 - `<dir>/<id>_preview_work/`: cut list, decoded sound, clips, `windows.json` (every turn that the model heard, with its tag and its exact time) and `preview.json` (the lines of the document with exact times).
 - `--template`: an earlier preview of the same programme. Page setup, fonts and styles come from it. Without it only the text file is written.
 - A second run uses the windows that are already in the work directory. `--fresh` sends all windows again.
@@ -275,6 +276,29 @@ Not done: the other 17.7 h through the model (about 21 USD), which would give a 
 
 One pass (`gemini-4-argon`, picture and sound) with the new shot rules; the TC clock of the third round; scenes on one level. Cost: about 1.2 USD for each hour of video (2.12 and 2.71 USD for the two episodes above), at the November 2026 price.
 
+### The first run with `gemini-4-neon` and the thinking level HIGH (1125, 30 November 2026)
+
+`1125아부루초 양치기.mp4` (183 minutes, 38 windows) is not a Georgia video and has no human preview, so there is no score. The template was the 1103 preview.
+
+| | 1125 (183 min) |
+|---|---|
+| Output | 17 scenes, 364 shot lines, 523 Korean lines, 307 foreign-language turns, 635 lines with a TC |
+| Time | 1635 s: 1022 s for the cuts, the clips and the watch step; 613 s for the names step and the scenes step |
+| Tokens of the watch step (38 answers) | 1,292,079 input; 94,412 answer; 463,420 thinking |
+| Cost of the watch step | 12.24 USD |
+| Cost of the two text calls | 0.56 USD |
+| Cost of the run | 12.80 USD, that is 4.2 USD for each hour of video |
+
+- The input for each hour is the same as with `gemini-4-argon` and the level LOW (424k tokens, against 434k for 1103). The output is 5 times as much (183k tokens against 36k), and 83% of it is thinking.
+- 3 windows took 118 to 212 s. The other 35 took 427 to 598 s. One try ended after 390 s at the latest (300 s for the request, and 300 s for the copy that started after 90 s), so in these 35 windows the first try gave no answer. If the first try ran to its limit, the second try answered in about 35 to 210 s. The cause is not known: that run did not keep the cause of a failed request.
+- The cost has only the 40 requests that gave an answer. It is not checked if Gemini bills a request that the program stops.
+- The two text calls took 613 s with limits of 120 s and 240 s for one request, so one try or more gave no answer there too.
+
+Changes after this run (no run has used them):
+
+- `limits.ts` has the time limit of a request and the wait before a copy for each step and each thinking level. With HIGH a copy of a window starts after 240 s, not after 90 s, so that a window that answers at the usual speed is not sent two times.
+- The cost line of `run.ts` and the `usage` field of `windows.json` show the requests that gave no answer, for each cause (timed out, cancelled, network, HTTP status).
+
 ### Open
 
 - The bar. Agreement of 95% with the writer's lines inside a take is not in reach: every method of four rounds ends between 70% and 77% at the writer's count, and the model agrees with its own second run at 83%. Lines at a cut are at 91 to 96%.
@@ -298,6 +322,7 @@ One pass (`gemini-4-argon`, picture and sound) with the new shot rules; the TC c
 | `assemble.ts` | House style: `디렉` lines, shot clean-up, TC rules |
 | `cast.ts` | One label for one person |
 | `scenes.ts` | Scene headers |
+| `limits.ts` | Time limit of a call and wait before a copy, for each step and each thinking level |
 | `write.ts` | Text and HWPX output |
 | `editor.ts` | The editor step (tested, not in `run.ts`): a text model edits the machine log with pairs from another episode |
 | `cliplayout.ts` | CLI: the layout with the camera file as the unit |

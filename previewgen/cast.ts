@@ -8,6 +8,7 @@ import { callJson } from "../src/llm";
 import { clock } from "../src/script";
 import type { PreviewLine } from "./gt";
 import type { WindowOut } from "./gen";
+import { limits, type Thinking } from "./limits";
 
 const CAST = new Set(["큐", "코", "피", "카감"]);
 
@@ -126,10 +127,10 @@ export function castFromAnswer(notes: Note[], answer: CastAnswer | undefined): C
 }
 
 /** Asks which window notes are the same person. Returns no renames when the call fails. */
-export async function unifyCast(windows: WindowOut[], model: string): Promise<CastResult> {
+export async function unifyCast(windows: WindowOut[], model: string, thinking: Thinking = "HIGH"): Promise<CastResult> {
   const notes = castNotes(windows);
   if (!notes.length) return { rename: new Map(), persons: [] };
-  const r = await callJson<CastAnswer>({ model, parts: [{ text: buildCastPrompt(notes) }], schema: CAST_SCHEMA, thinkingLevel: "HIGH", timeoutMs: 120_000, hedgeAfterMs: [40_000], label: "cast" });
+  const r = await callJson<CastAnswer>({ model, parts: [{ text: buildCastPrompt(notes) }], schema: CAST_SCHEMA, thinkingLevel: thinking, ...limits("cast", thinking), label: "cast" });
   if (!r.value?.persons) console.error(`NOTE: no answer for the cast (${r.error ?? r.blocked ?? "empty"}); the labels stay as each window wrote them.`);
   return castFromAnswer(notes, r.value);
 }

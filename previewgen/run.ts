@@ -3,6 +3,7 @@
 //   bun previewgen/run.ts <video> --template <earlier preview .hwp|.hwpx> [--id 1023] [--out <dir>]
 //       [--about "<place and subject of the shoot>"] [--reference <human preview .hwpx>] [--fresh]
 //       [--shot-pass] [--shot-model gemini-4-hydrogen] [--notes fewer] [--scene-levels 2] [--by-camera-file]
+//       [--thinking LOW|MEDIUM|HIGH]
 //
 // Writes <out>/<id>_preview (.hwpx, .txt): the flat list of the human
 // previews. All other files go to <out>/<id>_preview_work/. Without
@@ -19,6 +20,9 @@
 //                    many scene lines as the writer makes.
 // --by-camera-file   also writes <id>_preview_by_camera_file: one head line
 //                    for each camera file (see cliplayout.ts).
+// --thinking         the thinking level of all model calls (default HIGH). A
+//                    lower level costs less. A run with another level does
+//                    not use the saved windows.
 import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -29,6 +33,7 @@ import { clipRows } from "./cliplayout";
 import { applyCast, buildCastPrompt, castFromAnswer, castNotes, unifyCast, type CastAnswer } from "./cast";
 import { DEFAULT_SETTINGS, watch, type GenFile, type GenSettings, type WindowOut } from "./gen";
 import { loadGt } from "./gt";
+import { parseThinking } from "./limits";
 import { addScenes, applyScenes, buildScenePrompt, type SceneAnswer } from "./scenes";
 import { formatScore, score, scoreScenes } from "./score";
 import { documentRows, writeHwpx, writeTxt } from "./write";
@@ -51,7 +56,9 @@ function cost(): { usd: number; text: string } {
     const p = PRICE[model];
     const c = p ? (u.input * p[0] + (u.output + u.thoughts) * p[1]) / 1e6 : NaN;
     if (p) usd += c;
-    parts.push(`${model}: ${u.calls} calls, ${u.input} in, ${u.output + u.thoughts} out${p ? `, ${c.toFixed(2)} USD` : ""}`);
+    // A request with no answer has no token count. If Gemini bills it, the bill is higher than this total.
+    const lost = Object.entries(u.lost).map(([cause, n]) => `${n} ${cause}`);
+    parts.push(`${model}: ${u.calls} calls, ${u.input} in, ${u.output + u.thoughts} out${p ? `, ${c.toFixed(2)} USD` : ""}${lost.length ? `, not in the cost: requests with no answer (${lost.join(", ")})` : ""}`);
   }
   return { usd, text: parts.join("; ") };
 }
@@ -59,14 +66,15 @@ function cost(): { usd: number; text: string } {
 async function main() {
   const media = process.argv[2];
   if (!media || media.startsWith("--")) {
-    console.error('Usage: bun previewgen/run.ts <video> --template <earlier preview .hwp|.hwpx> [--id 1023] [--out <dir>] [--about "<text>"] [--reference <human preview .hwpx>] [--fresh]');
+    console.error('Usage: bun previewgen/run.ts <video> --template <earlier preview .hwp|.hwpx> [--id 1023] [--out <dir>] [--about "<text>"] [--reference <human preview .hwpx>] [--fresh] [--thinking LOW|MEDIUM|HIGH]');
     process.exit(1);
   }
   const id = arg("id") ?? path.basename(media).match(/\d{4}/)?.[0] ?? path.basename(media).replace(/\.[^.]+$/, "");
   const outDir = arg("out") ?? path.dirname(media);
   const workDir = path.join(outDir, `${id}_preview_work`);
   fs.mkdirSync(workDir, { recursive: true });
-  const settings: GenSettings = { ...DEFAULT_SETTINGS, about: arg("about", "")!, model: arg("model", DEFAULT_SETTINGS.model)!, tag: arg("tag", "")! };
+  const thinking = parseThinking(arg("thinking"), DEFAULT_SETTINGS.thinking);
+  const settings: GenSettings = { ...DEFAULT_SETTINGS, thinking, about: arg("about", "")!, model: arg("model", DEFAULT_SETTINGS.model)!, tag: arg("tag", "")! };
   const textModel = arg("text-model", settings.model)!;
   const t0 = performance.now();
   const dur = await mediaDuration(media);
@@ -116,11 +124,11 @@ async function main() {
   };
   const both = [...windows, ...shotWindows];
   const notes = castNotes(both);
-  const cast = !manual ? await unifyCast(both, textModel) : notes.length ? castFromAnswer(notes, answer<CastAnswer>("cast", buildCastPrompt(notes))) : { rename: new Map(), persons: [] };
+  const cast = !manual ? await unifyCast(both, textModel, thinking) : notes.length ? castFromAnswer(notes, answer<CastAnswer>("cast", buildCastPrompt(notes))) : { rename: new Map(), persons: [] };
   const merged = joinShots(mergeWindows(applyCast(windows, cast), cuts), mergeWindows(applyCast(shotWindows, cast), cuts), cuts);
   const styled = placeTc(applyStyle(merged, HOUSE_STYLE), { ...RHYTHM, noteGap: arg("notes") === "fewer" ? FEWER_NOTES_GAP : RHYTHM.noteGap });
   const levels = arg("scene-levels") === "2" ? 2 : 1;
-  const lines = manual ? applyScenes(styled, answer<SceneAnswer>("scenes", buildScenePrompt(styled, levels)), levels) : await addScenes(styled, textModel, levels);
+  const lines = manual ? applyScenes(styled, answer<SceneAnswer>("scenes", buildScenePrompt(styled, levels)), levels) : await addScenes(styled, textModel, levels, thinking);
   const tText = performance.now();
 
   // 5. Write.

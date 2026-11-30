@@ -1,7 +1,8 @@
 // Gemini calls over REST with the behaviour the pipeline needs: JSON output
 // with a schema, a time limit, retries that depend on the kind of failure, a
 // duplicate request when a call is slow, one shared limit on calls in flight,
-// and a token count for the cost report.
+// and a token count for the cost report, with a count of the requests that
+// gave none.
 //
 // Earlier runs lost most of their time here: one blocked or hung request held
 // up a whole step (1103: 16 minutes; 1029: an hour on a dead socket).
@@ -46,16 +47,32 @@ interface Usage {
   thoughts: number;
   /** Input tokens for each modality (TEXT, AUDIO, VIDEO, IMAGE). */
   inputBy: Record<string, number>;
+  /**
+   * Requests that ended with no token count, for each cause: "timed out",
+   * "cancelled" (another copy answered first), "network", "unreadable", or
+   * the HTTP status. The token totals do not include these requests.
+   */
+  lost: Record<string, number>;
 }
 const usageByModel = new Map<string, Usage>();
+function usageOf(model: string): Usage {
+  let cur = usageByModel.get(model);
+  if (!cur) usageByModel.set(model, (cur = { calls: 0, input: 0, output: 0, thoughts: 0, inputBy: {}, lost: {} }));
+  return cur;
+}
+function addLost(model: string, cause: string) {
+  const cur = usageOf(model);
+  cur.lost[cause] = (cur.lost[cause] ?? 0) + 1;
+}
+/** Why a request stopped with an exception. `other` is the cause when it was not cancelled and not out of time. */
+const stopCause = (e: any, signal: AbortSignal, other: string) => (signal.aborted ? "cancelled" : e?.name === "TimeoutError" ? "timed out" : other);
 function addUsage(model: string, u: any) {
-  const cur = usageByModel.get(model) ?? { calls: 0, input: 0, output: 0, thoughts: 0, inputBy: {} };
+  const cur = usageOf(model);
   cur.calls++;
   for (const d of u?.promptTokensDetails ?? []) cur.inputBy[d.modality] = (cur.inputBy[d.modality] ?? 0) + (d.tokenCount ?? 0);
   cur.input += u?.promptTokenCount ?? 0;
   cur.output += u?.candidatesTokenCount ?? 0;
   cur.thoughts += u?.thoughtsTokenCount ?? 0;
-  usageByModel.set(model, cur);
 }
 export function usageReport(): Record<string, Usage> {
   return Object.fromEntries(usageByModel);
@@ -130,10 +147,12 @@ async function once<T>(o: CallOptions, signal: AbortSignal): Promise<Once<T>> {
       signal: AbortSignal.any([signal, AbortSignal.timeout(o.timeoutMs ?? 180_000)]),
     });
   } catch (e: any) {
+    addLost(o.model, stopCause(e, signal, "network"));
     if (signal.aborted) return { retry: "cancelled" };
     return { retry: `network: ${e?.name === "TimeoutError" ? "timed out" : (e?.message ?? e)}` };
   }
   if (!res.ok) {
+    addLost(o.model, `HTTP ${res.status}`);
     const text = (await res.text().catch(() => "")).slice(0, 300);
     // The project's spending cap is not a rate limit: no retry will get through.
     if (res.status === 429 && /spending cap|spend cap/i.test(text)) {
@@ -153,6 +172,7 @@ async function once<T>(o: CallOptions, signal: AbortSignal): Promise<Once<T>> {
   try {
     j = await res.json();
   } catch (e: any) {
+    addLost(o.model, stopCause(e, signal, "unreadable"));
     return { retry: `unreadable response: ${e?.message ?? e}` };
   }
   addUsage(o.model, j.usageMetadata);

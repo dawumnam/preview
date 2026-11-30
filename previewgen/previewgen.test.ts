@@ -4,12 +4,14 @@ import AdmZip from "adm-zip";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { callJson, usageReport } from "../src/llm";
 import { applyStyle, HOUSE_STYLE, joinShots, mergeWindows, placeTc, tcShown } from "./assemble";
 import { clipRows } from "./cliplayout";
 import { applyCast, castFromAnswer, castNotes } from "./cast";
 import { planWindows } from "./cuts";
 import { toPreviewLines, type WindowOut } from "./gen";
 import { loadGt, renderLine, tcText, type PreviewLine } from "./gt";
+import { limits } from "./limits";
 import { buildLogPrompt } from "./prompt";
 import { applyScenes, buildScenePrompt } from "./scenes";
 import { score, scoreScenes } from "./score";
@@ -338,4 +340,44 @@ test("score: the pairs of shot lines say which generated line stands at which hu
   expect(s.shot.matched).toBe(2);
   expect(s.shotPairs).toEqual([[no("걸어오는 큐 정면"), 2], [no("집 sk"), 1]]);
   fs.rmSync(dir, { recursive: true });
+});
+
+test("time limits: a higher thinking level gets more time, and its copy starts later", () => {
+  expect(limits("watch", "LOW")).toEqual({ timeoutMs: 300_000, hedgeAfterMs: [90_000] });
+  for (const step of ["watch", "cast", "scenes", "edit"] as const) {
+    const [low, high] = [limits(step, "LOW"), limits(step, "HIGH")];
+    expect(high.timeoutMs!).toBeGreaterThan(low.timeoutMs!);
+    expect((high.hedgeAfterMs as number[])[0]).toBeGreaterThan((low.hedgeAfterMs as number[])[0]);
+    expect((high.hedgeAfterMs as number[])[0]).toBeLessThan(high.timeoutMs!);
+  }
+  // In the run of 1125 the slowest answer to a first try with HIGH came after 212 s.
+  expect((limits("watch", "HIGH").hedgeAfterMs as number[])[0]).toBeGreaterThan(212_000);
+});
+
+test("cost report: a request with no answer is counted with its cause and adds no tokens", async () => {
+  const realFetch = globalThis.fetch;
+  process.env.GEMINI_API_KEY ||= "test";
+  const answer = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "{}" }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 7, candidatesTokenCount: 2, thoughtsTokenCount: 3 } }));
+  const hang = (init: any) => new Promise<Response>((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+  const call = (model: string, o: object) => callJson({ model, parts: [{ text: "x" }], schema: {}, attempts: 1, ...o });
+  try {
+    // The time limit ends with no answer.
+    globalThis.fetch = ((_: any, init: any) => hang(init)) as any;
+    expect((await call("test-slow", { timeoutMs: 20 })).error).toContain("timed out");
+    expect(usageReport()["test-slow"]).toMatchObject({ calls: 0, input: 0, lost: { "timed out": 1 } });
+
+    // The server refuses the request.
+    globalThis.fetch = (async () => new Response("busy", { status: 503 })) as any;
+    await call("test-busy", {});
+    expect(usageReport()["test-busy"]).toMatchObject({ calls: 0, lost: { "HTTP 503": 1 } });
+
+    // The first request hangs, the copy answers: one answer with tokens, one cancelled request.
+    let sent = 0;
+    globalThis.fetch = ((_: any, init: any) => (++sent === 1 ? hang(init) : Promise.resolve(answer()))) as any;
+    expect((await call("test-copy", { timeoutMs: 5000, hedgeAfterMs: [10] })).value).toEqual({});
+    await new Promise((r) => setTimeout(r, 10));
+    expect(usageReport()["test-copy"]).toMatchObject({ calls: 1, input: 7, output: 2, thoughts: 3, lost: { cancelled: 1 } });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
