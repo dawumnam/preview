@@ -352,6 +352,44 @@ test("time limits: a higher thinking level gets more time, and its copy starts l
   }
   // In the run of 1125 the slowest answer to a first try with HIGH came after 212 s.
   expect((limits("watch", "HIGH").hedgeAfterMs as number[])[0]).toBeGreaterThan(212_000);
+  // In the run of 1129 the names step with HIGH needed 36815 output tokens and 290 s.
+  expect(limits("cast", "HIGH").maxOutputTokens!).toBeGreaterThan(36_815);
+  expect((limits("cast", "HIGH").hedgeAfterMs as number[])[0]).toBeGreaterThan(290_000);
+  expect(limits("cast", "LOW").maxOutputTokens).toBeUndefined();
+});
+
+test("a call with no answer: the error shows the cause of each try when the causes differ", async () => {
+  const realFetch = globalThis.fetch;
+  process.env.GEMINI_API_KEY ||= "test";
+  const cut = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [] }, finishReason: "MAX_TOKENS" }], usageMetadata: { promptTokenCount: 7, thoughtsTokenCount: 9 } }));
+  const hang = (init: any) => new Promise<Response>((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+  try {
+    let sent = 0;
+    globalThis.fetch = ((_: any, init: any) => (++sent === 1 ? Promise.resolve(cut()) : hang(init))) as any;
+    const r = await callJson({ model: "test-causes", parts: [{ text: "x" }], schema: {}, attempts: 2, timeoutMs: 20 });
+    expect(r.error).toContain("try 1: finishReason=MAX_TOKENS");
+    expect(r.error).toContain("try 2: network: timed out");
+    expect(r.error).toContain("(after 2 tries)");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("a cut answer: the call stops after the second one and names the output limit", async () => {
+  const realFetch = globalThis.fetch;
+  process.env.GEMINI_API_KEY ||= "test";
+  const cut = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [] }, finishReason: "MAX_TOKENS" }], usageMetadata: { promptTokenCount: 7, thoughtsTokenCount: 9 } }));
+  try {
+    let sent = 0;
+    globalThis.fetch = (async () => (sent++, cut())) as any;
+    const r = await callJson({ model: "test-cut", parts: [{ text: "x" }], schema: {}, attempts: 4, maxOutputTokens: 100 });
+    expect(sent).toBe(2);
+    expect(r.attempts).toBe(2);
+    expect(r.error).toContain("finishReason=MAX_TOKENS (after 2 tries)");
+    expect(r.error).toContain("output limit of 100 tokens");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 test("cost report: a request with no answer is counted with its cause and adds no tokens", async () => {

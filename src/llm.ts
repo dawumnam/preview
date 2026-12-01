@@ -121,6 +121,11 @@ export function resetRefusal() {
   refused = null;
 }
 
+/** Gemini 4 Argon refuses more than this on a non-streaming call. */
+const DEFAULT_OUTPUT_TOKENS = 32768;
+/** The cause of a try whose answer stopped at the output limit. */
+const CUT = "finishReason=MAX_TOKENS";
+
 type Once<T> = { value: T } | { blocked: string } | { retry: string; rateLimited?: boolean } | { fatal: string };
 
 async function once<T>(o: CallOptions, signal: AbortSignal): Promise<Once<T>> {
@@ -129,8 +134,7 @@ async function once<T>(o: CallOptions, signal: AbortSignal): Promise<Once<T>> {
   const body = {
     contents: [{ role: "user", parts: o.parts }],
     generationConfig: {
-      // Gemini 4 Argon refuses more than 32768 on a non-streaming call.
-      maxOutputTokens: o.maxOutputTokens ?? 32768,
+      maxOutputTokens: o.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS,
       responseMimeType: "application/json",
       responseSchema: o.schema,
       ...(o.temperature !== undefined ? { temperature: o.temperature } : {}),
@@ -238,7 +242,7 @@ export async function callJson<T>(o: CallOptions): Promise<CallResult<T>> {
   if (refused) return { error: refused, latencyMs: 0, attempts: 0 };
   const t0 = performance.now();
   const max = o.attempts ?? 4;
-  let last = "";
+  const causes: string[] = [];
   for (let attempt = 1; attempt <= max; attempt++) {
     const lane = laneOf(o);
     await lane.acquire();
@@ -252,7 +256,9 @@ export async function callJson<T>(o: CallOptions): Promise<CallResult<T>> {
     if ("value" in r) return { value: r.value, latencyMs, attempts: attempt };
     if ("blocked" in r) return { blocked: r.blocked, latencyMs, attempts: attempt };
     if ("fatal" in r) return { error: r.fatal, latencyMs, attempts: attempt };
-    last = r.retry;
+    causes.push(r.retry);
+    // A cut answer is billed up to the output limit, and the same request is most often cut again: one more try is the maximum.
+    if (causes.filter((c) => c === CUT).length >= 2) break;
     if (attempt < max) {
       // Many calls run at once: back off harder on 429 and add jitter so they
       // do not all come back in the same second.
@@ -260,5 +266,9 @@ export async function callJson<T>(o: CallOptions): Promise<CallResult<T>> {
       await sleep(base + Math.random() * 1000);
     }
   }
-  return { error: `${o.label ?? o.model}: ${last} (after ${max} tries)`, latencyMs: performance.now() - t0, attempts: max };
+  // Tries can fail for different causes (a cut answer, then a time limit): the message shows each of them.
+  const same = causes.every((c) => c === causes[0]);
+  const why = same ? (causes[0] ?? "") : causes.map((c, i) => `try ${i + 1}: ${c}`).join("; ");
+  const cut = causes.includes(CUT) ? `; an answer was cut at the output limit of ${o.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS} tokens (thinking and answer together), set maxOutputTokens higher for this call` : "";
+  return { error: `${o.label ?? o.model}: ${why} (after ${causes.length} tries)${cut}`, latencyMs: performance.now() - t0, attempts: causes.length };
 }
