@@ -12,7 +12,7 @@ import { planWindows } from "./cuts";
 import { toPreviewLines, type WindowOut } from "./gen";
 import { loadGt, renderLine, tcText, type PreviewLine } from "./gt";
 import { limits } from "./limits";
-import { buildLogPrompt } from "./prompt";
+import { buildLogPrompt, logSchema, LOG_SCHEMA, parseLanguage } from "./prompt";
 import { applyScenes, buildScenePrompt } from "./scenes";
 import { score, scoreScenes } from "./score";
 import { documentRows, writeHwpx } from "./write";
@@ -316,6 +316,30 @@ test("scenes on one level: a level 2 in the answer becomes a plain scene line", 
   expect(out.filter((l) => l.kind === "scene").map((l) => renderLine(l))).toEqual(["# 마을 sk", "# 검남 인터뷰"]);
   expect(buildScenePrompt(lines)).toContain("Divide the log into scenes");
   expect(buildScenePrompt(lines, 2)).toContain("on two levels");
+});
+
+test("language of the shoot: Georgian by default, another language on request", () => {
+  const georgian = buildLogPrompt({ durationSec: 300 });
+  expect(georgian).toContain("Speaks Georgian to the locals");
+  expect(georgian).toContain("They speak Georgian (ka), sometimes Russian (ru) or English (en).");
+  expect(buildLogPrompt({ durationSec: 300, language: "ka" })).toBe(georgian);
+  const italian = buildLogPrompt({ durationSec: 300, language: "it" });
+  expect(italian).toContain("Speaks Italian to the locals");
+  expect(italian).toContain("They speak Italian (it), sometimes English (en).");
+  expect(italian).not.toContain("Georgian");
+  expect(italian).not.toContain("Russian");
+  expect(logSchema()).toBe(LOG_SCHEMA);
+  expect(logSchema("it").properties.lines.items.properties.lang.description).toContain("it (Italian)");
+  expect(LOG_SCHEMA.properties.lines.items.properties.lang.description).toContain("ka (Georgian)");
+  // The default gives no setting, so that the saved windows of earlier runs stay valid.
+  expect(parseLanguage(undefined)).toBeUndefined();
+  expect(parseLanguage("ka")).toBeUndefined();
+  expect(parseLanguage("IT")).toBe("it");
+
+  // A turn in a language with no tag gets the tag of the language of the shoot.
+  const raw = { people: [], lines: ["it", "other", "en"].map((lang, i) => ({ t: `00:0${i}`, kind: "speech" as const, speaker: "검남", lang, use: "take" as const, text: "" })) };
+  expect(toPreviewLines(raw, 0, 60, "it").map((l) => l.lang)).toEqual(["이", "이", "영"]);
+  expect(toPreviewLines(raw, 0, 60).map((l) => l.lang)).toEqual(["이", "조", "영"]);
 });
 
 test("shot rules: the writer's habits by default, the rules of the second round on request", () => {
