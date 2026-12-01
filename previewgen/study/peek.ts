@@ -1,7 +1,7 @@
 // Usage: bun previewgen/study/peek.ts <id> <work dir> <from s> <to s>
 // The human preview and the machine log side by side, in time order. No model call.
 import { loadGt, tcText } from "../gt";
-import { candidates } from "./candidates";
+import { candidates } from "./shots/candidates";
 
 const [id, dir, a, b] = process.argv.slice(2);
 const from = parseFloat(a);
