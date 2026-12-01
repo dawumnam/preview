@@ -3,7 +3,7 @@
 //   bun previewgen/run.ts <video> --template <earlier preview .hwp|.hwpx> [--id 1023] [--out <dir>]
 //       [--about "<place and subject of the shoot>"] [--reference <human preview .hwpx>] [--fresh]
 //       [--shot-pass] [--shot-model gemini-4-hydrogen] [--notes fewer] [--scene-levels 2] [--by-camera-file]
-//       [--thinking LOW|MEDIUM|HIGH]
+//       [--thinking LOW|MEDIUM|HIGH] [--language ka|it]
 //
 // Writes <out>/<id>_preview (.hwpx, .txt): the flat list of the human
 // previews. All other files go to <out>/<id>_preview_work/. Without
@@ -20,6 +20,11 @@
 //                    many scene lines as the writer makes.
 // --by-camera-file   also writes <id>_preview_by_camera_file: one head line
 //                    for each camera file (see cliplayout.ts).
+// --language         the main foreign language of the shoot: ka (Georgian,
+//                    the default) or it (Italian). It sets the language in
+//                    the prompt of the watch step and the tag of the
+//                    foreign-language turns (@@(조), @@(이)). A run with
+//                    another language does not use the saved windows.
 // --thinking         the thinking level of all model calls (default HIGH). A
 //                    lower level costs less. A run with another level does
 //                    not use the saved windows.
@@ -34,6 +39,7 @@ import { applyCast, buildCastPrompt, castFromAnswer, castNotes, unifyCast, type 
 import { DEFAULT_SETTINGS, watch, type GenFile, type GenSettings, type WindowOut } from "./gen";
 import { loadGt } from "./gt";
 import { parseThinking } from "./limits";
+import { parseLanguage } from "./prompt";
 import { addScenes, applyScenes, buildScenePrompt, type SceneAnswer } from "./scenes";
 import { formatScore, score, scoreScenes } from "./score";
 import { documentRows, writeHwpx, writeTxt } from "./write";
@@ -66,7 +72,7 @@ function cost(): { usd: number; text: string } {
 async function main() {
   const media = process.argv[2];
   if (!media || media.startsWith("--")) {
-    console.error('Usage: bun previewgen/run.ts <video> --template <earlier preview .hwp|.hwpx> [--id 1023] [--out <dir>] [--about "<text>"] [--reference <human preview .hwpx>] [--fresh] [--thinking LOW|MEDIUM|HIGH]');
+    console.error('Usage: bun previewgen/run.ts <video> --template <earlier preview .hwp|.hwpx> [--id 1023] [--out <dir>] [--about "<text>"] [--reference <human preview .hwpx>] [--fresh] [--thinking LOW|MEDIUM|HIGH] [--language ka|it]');
     process.exit(1);
   }
   const id = arg("id") ?? path.basename(media).match(/\d{4}/)?.[0] ?? path.basename(media).replace(/\.[^.]+$/, "");
@@ -74,7 +80,8 @@ async function main() {
   const workDir = path.join(outDir, `${id}_preview_work`);
   fs.mkdirSync(workDir, { recursive: true });
   const thinking = parseThinking(arg("thinking"), DEFAULT_SETTINGS.thinking);
-  const settings: GenSettings = { ...DEFAULT_SETTINGS, thinking, about: arg("about", "")!, model: arg("model", DEFAULT_SETTINGS.model)!, tag: arg("tag", "")! };
+  const language = parseLanguage(arg("language"));
+  const settings: GenSettings = { ...DEFAULT_SETTINGS, thinking, about: arg("about", "")!, model: arg("model", DEFAULT_SETTINGS.model)!, tag: arg("tag", "")!, ...(language ? { language } : {}) };
   const textModel = arg("text-model", settings.model)!;
   const t0 = performance.now();
   const dur = await mediaDuration(media);

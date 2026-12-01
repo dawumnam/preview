@@ -4,7 +4,7 @@
 // CLI, for tests on a part of a video:
 //   bun previewgen/gen.ts <video> --out <file.json> [--from s] [--to s] [--window 300]
 //       [--model gemini-4-neon] [--thinking LOW|MEDIUM|HIGH] [--fps 1] [--res LOW|MEDIUM|HIGH]
-//       [--about "<text>"] [--cast "<text>"] [--tag <name>]
+//       [--about "<text>"] [--cast "<text>"] [--tag <name>] [--language ka|it]
 //
 // All windows go to the model at the same time. A window that is already in
 // the output file with the same settings is not sent again.
@@ -16,7 +16,7 @@ import { clipPart, makeClip } from "./clip";
 import { detectCuts, loudness, planWindows, type PlannedWindow } from "./cuts";
 import { loadGt, type PreviewLine } from "./gt";
 import { limits, parseThinking, type Thinking } from "./limits";
-import { buildLogPrompt, LOG_SCHEMA, type RawWindow } from "./prompt";
+import { buildLogPrompt, DEFAULT_LANGUAGE, LANGUAGES, logSchema, parseLanguage, type RawWindow } from "./prompt";
 
 export interface Person {
   label: string;
@@ -46,6 +46,8 @@ export interface GenSettings {
   cast: string;
   /** Free text that makes two runs with the same settings different files. */
   tag: string;
+  /** The main foreign language of the shoot (a code of LANGUAGES in prompt.ts). Not set: Georgian. */
+  language?: string;
   /** "shots": the model gets the picture with no sound and writes shot entries only. */
   only?: "shots";
   /** A JSON file with examples (see ExampleSpec): clips of other episodes with the lines of the human writer. */
@@ -121,7 +123,8 @@ export interface GenFile {
   usage?: unknown;
 }
 
-const LANG_CODE: Record<string, string> = { ka: "조", en: "영", ru: "러", de: "독", vi: "베" };
+/** Language code of the model → tag of the document. */
+const LANG_CODE: Record<string, string> = { ka: "조", en: "영", ru: "러", de: "독", vi: "베", it: "이" };
 
 function clipSeconds(t: string): number | null {
   const p = t.trim().split(":").map((x) => parseFloat(x));
@@ -129,8 +132,11 @@ function clipSeconds(t: string): number | null {
   return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1];
 }
 
-/** Model lines of one window → preview lines with times from the start of the video. */
-export function toPreviewLines(raw: RawWindow, start: number, end: number): PreviewLine[] {
+/**
+ * Model lines of one window → preview lines with times from the start of the video.
+ * A foreign-language turn with a code that has no tag gets the tag of `language`, the main foreign language of the shoot.
+ */
+export function toPreviewLines(raw: RawWindow, start: number, end: number, language: string = DEFAULT_LANGUAGE): PreviewLine[] {
   const out: PreviewLine[] = [];
   for (const l of raw.lines ?? []) {
     const rel = clipSeconds(l.t ?? "");
@@ -144,7 +150,7 @@ export function toPreviewLines(raw: RawWindow, start: number, end: number): Prev
     const speaker = (l.speaker ?? "").trim() || "?";
     const lang = (l.lang ?? "").trim().toLowerCase();
     const use = l.use === "ask" || l.use === "direct" ? l.use : "take";
-    if (lang && lang !== "ko") out.push({ tc, kind: "foreign", speaker, text: "", lang: LANG_CODE[lang] ?? "조", use });
+    if (lang && lang !== "ko") out.push({ tc, kind: "foreign", speaker, text: "", lang: LANG_CODE[lang] ?? LANGUAGES[language].tag, use });
     else if (text) out.push({ tc, kind: "speech", speaker, text, use });
   }
   // A stable sort: lines with the same second keep the order of the model.
@@ -199,6 +205,7 @@ export async function watch(media: string, workDir: string, s: GenSettings, from
         cuts: p.cuts.map((c) => c - p.start),
         startsAtCut: p.startsAtCut,
         about: s.about || undefined,
+        language: s.language,
         cast: s.cast || undefined,
         shotsOnly: s.only === "shots",
         examples: ex?.count,
@@ -207,7 +214,7 @@ export async function watch(media: string, workDir: string, s: GenSettings, from
       const r = await callJson<RawWindow>({
         model: s.model,
         parts: [...(ex ? [...ex.parts, { text: "The clip to log:" }] : []), clipPart(clip, s.fps), { text: prompt }],
-        schema: LOG_SCHEMA,
+        schema: logSchema(s.language),
         thinkingLevel: s.thinking,
         config: { mediaResolution: `MEDIA_RESOLUTION_${s.res}` },
         ...limits("watch", s.thinking),
@@ -217,7 +224,7 @@ export async function watch(media: string, workDir: string, s: GenSettings, from
       const w: WindowOut = { ...p, ...(s.only === "shots" ? { pass: "shots" as const } : {}), latencyMs: Math.round(r.latencyMs), people: [], lines: [] };
       if (r.value) {
         w.people = (r.value.people ?? []).map((x) => ({ label: (x.label ?? "").trim(), look: x.look ?? "", role: x.role ?? "" }));
-        w.lines = toPreviewLines(r.value, p.start, p.end);
+        w.lines = toPreviewLines(r.value, p.start, p.end, s.language);
       } else {
         w.error = r.blocked ? `blocked (${r.blocked})` : (r.error ?? "no answer");
       }
@@ -252,6 +259,7 @@ async function main() {
     ...(arg("only") === "shots" ? { only: "shots" as const } : {}),
     ...(arg("examples") ? { examples: arg("examples")! } : {}),
     ...(arg("rules") === "round2" ? { rules: "round2" as const } : {}),
+    ...(parseLanguage(arg("language")) ? { language: parseLanguage(arg("language")) } : {}),
   };
   let have: WindowOut[] = [];
   if (fs.existsSync(outPath)) {

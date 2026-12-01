@@ -17,6 +17,30 @@ export interface RawWindow {
   lines: RawLine[];
 }
 
+/**
+ * The main foreign language of a shoot: the code that the model writes, the
+ * English name for the prompt, and the tag of the document (@@(조)).
+ * The tag for Italian is not from a human preview: it follows the pattern of
+ * the other tags (the first syllable of the Korean name).
+ */
+export const LANGUAGES: Record<string, { name: string; tag: string }> = {
+  ka: { name: "Georgian", tag: "조" },
+  it: { name: "Italian", tag: "이" },
+};
+/** The language of the nine Georgia videos. The prompt for it is the tested one. */
+export const DEFAULT_LANGUAGE = "ka";
+
+/** The value of --language. Not given, or the default: undefined, so that the settings of earlier runs stay the same. An unknown code stops the program. */
+export function parseLanguage(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const code = value.toLowerCase();
+  if (!LANGUAGES[code]) {
+    console.error(`--language must be one of: ${Object.keys(LANGUAGES).join(", ")}. "${value}" is not a known language code. Add the language to LANGUAGES in previewgen/prompt.ts.`);
+    process.exit(1);
+  }
+  return code === DEFAULT_LANGUAGE ? undefined : code;
+}
+
 export const LOG_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -58,6 +82,14 @@ export const LOG_SCHEMA = {
   propertyOrdering: ["people", "lines"],
 };
 
+/** The schema of a window for a shoot in the given language (a code of LANGUAGES). */
+export function logSchema(language: string = DEFAULT_LANGUAGE) {
+  if (language === DEFAULT_LANGUAGE) return LOG_SCHEMA;
+  const schema = structuredClone(LOG_SCHEMA);
+  schema.properties.lines.items.properties.lang.description = `For speech: ko, ${language} (${LANGUAGES[language].name}), en or other. Empty for a shot.`;
+  return schema;
+}
+
 export interface PromptOptions {
   durationSec: number;
   /** Cuts in the clip, seconds from the start of the clip. */
@@ -68,6 +100,8 @@ export interface PromptOptions {
   cast?: string;
   /** Place and subject of the shoot, when known. */
   about?: string;
+  /** The main foreign language of the shoot (a code of LANGUAGES). Not set: Georgian. */
+  language?: string;
   /** The clip has no sound: only shot entries are asked for. */
   shotsOnly?: boolean;
   /** Count of examples (a clip and the lines of a human writer for it) that stand before this clip in the request. */
@@ -166,6 +200,10 @@ export function buildLogPrompt(o: PromptOptions): string {
   const dur = Math.round(o.durationSec);
   const cuts = (o.cuts ?? []).filter((c) => c > 1 && c < dur - 1);
   const speech = !o.shotsOnly;
+  const language = o.language ?? DEFAULT_LANGUAGE;
+  const languageName = LANGUAGES[language].name;
+  // The sentence for Georgian is the tested one. Russian is named there because Georgian locals speak it at times.
+  const localsSpeak = language === DEFAULT_LANGUAGE ? "They speak Georgian (ka), sometimes Russian (ru) or English (en)." : `They speak ${languageName} (${language}), sometimes English (en).`;
   return `You are a 프리뷰어 (footage logger) for a Korean TV travel documentary. The clip is ${dur} seconds of raw footage ${speech ? "with sound" : "with no sound"}. Write the 프리뷰 노트 (preview log) for it: ${speech ? "one entry for each shot and one entry for each spoken turn" : "one entry for each shot (the spoken turns are logged in another step)"}, in time order. Editors use the log to find footage without watching it. It must be complete, and the times must be right.
 ${o.examples ? `\nBefore this clip you got ${o.examples} examples: clips of other days of the same programme, each with the ${speech ? "log" : "shot entries"} that a 프리뷰어 wrote for it. Study at which moments the 프리뷰어 writes an entry and at which moments not, and how many entries there are for each minute of footage of each kind (scenery shots, an activity, people who stand and talk). Log this clip in the same way: the same kind of moments, and about the same count of entries for each minute.\n` : ""}${o.about ? `\n## About this shoot\n${o.about}\n` : ""}
 ## The footage
@@ -179,8 +217,8 @@ ${o.startsAtCut === false ? "This clip starts in the middle of a take.\n" : ""}$
 - 큐: the Korean host, a young man. He speaks Korean to the camera and to the crew, and a few words of the local language to locals.
 - 피: the director (PD). Off camera. Speaks Korean: tells the host what to say or ask, and gives directions.
 - 카감: the camera director. Off camera, close to the microphone of the camera. Speaks Korean, mostly short directions about the shot.
-- 코: the coordinator and interpreter. Speaks Georgian to the locals and Korean with an accent to the crew. Mostly off camera.
-- Locals. They speak Georgian (ka), sometimes Russian (ru) or English (en). Give each local a short Korean label by look. An old man is 할, an old woman is 할머, a child is 아이. For other people: one syllable for the colour of the clothes (검, 흰, 파, 초, 빨, 갈, 회, 베) or for a clear feature (두 = 두건, 모 = 모자, 안 = 안경, 수 = 수염), then 남 or 여: 검남, 흰여, 두여, 모남, 안여, 수남. Use one label for one person through the whole clip, also when the camera shows the person from another side.${o.cast ? `\n\nPeople already named in this episode. When one of them is in the clip, use that label:\n${o.cast}` : ""}
+- 코: the coordinator and interpreter. Speaks ${languageName} to the locals and Korean with an accent to the crew. Mostly off camera.
+- Locals. ${localsSpeak} Give each local a short Korean label by look. An old man is 할, an old woman is 할머, a child is 아이. For other people: one syllable for the colour of the clothes (검, 흰, 파, 초, 빨, 갈, 회, 베) or for a clear feature (두 = 두건, 모 = 모자, 안 = 안경, 수 = 수염), then 남 or 여: 검남, 흰여, 두여, 모남, 안여, 수남. Use one label for one person through the whole clip, also when the camera shows the person from another side.${o.cast ? `\n\nPeople already named in this episode. When one of them is in the clip, use that label:\n${o.cast}` : ""}
 
 ## Shot entries (kind "shot", use "none")
 ${o.rules === "round2" ? shotCasesRound2(o, cuts.length > 0, speech) : shotCases(o, cuts.length > 0)}
