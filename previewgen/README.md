@@ -18,6 +18,7 @@ Run it from the project root (bun reads `GEMINI_API_KEY` from `.env`). It needs 
 - `--notes fewer`: fewer shot lines inside a take (see the third round below).
 - `--scene-levels 2`: scenes on two levels (place, then activity), with two times as many scene lines.
 - `--by-camera-file`: also writes `<id>_preview_by_camera_file.hwpx` and `.txt`, with one head line for each camera file (see below). It is not the target layout.
+- `--language ka|it`: the main foreign language of the shoot. The default is `ka` (Georgian). It sets the language in the prompt of the watch step and the tag of the foreign-language turns (`@@(조)`, `@@(이)`). A run with another language does not use the saved windows.
 - `--thinking LOW|MEDIUM|HIGH`: the thinking level of all model calls. The default is HIGH. A lower level costs less (see the run of 1125 below). A run with another level does not use the saved windows.
 - `<dir>/<id>_preview_work/`: cut list, decoded sound, clips, `windows.json` (every turn that the model heard, with its tag and its exact time) and `preview.json` (the lines of the document with exact times).
 - `--template`: an earlier preview of the same programme. Page setup, fonts and styles come from it. Without it only the text file is written.
@@ -294,10 +295,35 @@ One pass (`gemini-4-argon`, picture and sound) with the new shot rules; the TC c
 - The cost has only the 40 requests that gave an answer. It is not checked if Gemini bills a request that the program stops.
 - The two text calls took 613 s with limits of 120 s and 240 s for one request, so one try or more gave no answer there too.
 
-Changes after this run (no run has used them):
+Changes after this run (the run of 1129 was the first that used them):
 
 - `limits.ts` has the time limit of a request and the wait before a copy for each step and each thinking level. With HIGH a copy of a window starts after 240 s, not after 90 s, so that a window that answers at the usual speed is not sent two times.
 - The cost line of `run.ts` and the `usage` field of `windows.json` show the requests that gave no answer, for each cause (timed out, cancelled, network, HTTP status).
+
+### The run of 1129 (1 December 2026)
+
+`1129트라보키.mp4` (183 minutes, 39 windows) is Italian footage with no human preview, so there is no score. The template was the 1103 preview. The model was `gemini-4-neon` with the level HIGH.
+
+| | 1129 (183 min) |
+|---|---|
+| Output | 14 scenes, 348 shot lines, 420 Korean lines, 507 foreign-language turns, 647 lines with a TC |
+| Time of the first run | 2439 s: 620 s for the cuts, the clips and the watch step; 1819 s for the names step and the scenes step |
+| Tokens of the watch step (39 answers) | 1,291,037 input; 87,614 answer; 448,467 thinking |
+| Cost of the watch step | 11.91 USD |
+| Cost of the text steps of the first run | 3.85 USD (8 answers, 242,088 output tokens); the names step got no answer |
+| Cost of the second run (two text calls) | 0.91 USD, 436 s |
+
+- The watch step: all 39 windows answered in the first try, in 88 to 226 s, with a limit of 420 s and a copy after 240 s. No copy started.
+- The names step got no answer in 4 tries with a limit of 300 s and 32,768 output tokens. The request had 77 notes of locals (1125: 36). One request with 65,536 output tokens answered after 290 s with 35,519 thinking tokens and 1,296 answer tokens. Thus the answer did not fit in 32,768 tokens. The first run kept only the cause of the last try (a time limit); that the other tries were cut at the output limit is a conclusion from the token counts, it was not seen.
+- After the change (65,536 output tokens, 600 s, a copy after 450 s) the names step answered in the first try and found 31 persons.
+- The prompt of the watch step named Georgian, and all turns in Italian got the tag `@@(조)` (also in 1125). Two windows (2761.9–3058.9 s and 8338.37–8629.47 s) went to the model again with `--language it`: 57 of 57 foreign-language turns and 68 of 69 Korean lines stand within 3 s of a line of the same kind of the first run, with the same speakers. Thus the Georgian prompt changed the tag and nothing else that this check can show. The documents of 1129 and 1125 were written again with `@@(이)` by `study/retag.ts`, with no model call.
+- 12 shot lines, spread over the document, were compared with the frame of the video at their time: all 12 agree with the picture. The speech lines were not compared with the sound.
+
+Changes after this run:
+
+- `limits.ts`: the output token limit and the longer time limit of the names step with HIGH.
+- `--language` (`prompt.ts`, `gen.ts`, `run.ts`). The prompt for Georgian is the same text as before.
+- `src/llm.ts`: a call stops after two answers that were cut at the output limit, and the error of a call shows the cause of each try when the causes differ.
 
 ### Open
 
@@ -322,7 +348,7 @@ Changes after this run (no run has used them):
 | `assemble.ts` | House style: `디렉` lines, shot clean-up, TC rules |
 | `cast.ts` | One label for one person |
 | `scenes.ts` | Scene headers |
-| `limits.ts` | Time limit of a call and wait before a copy, for each step and each thinking level |
+| `limits.ts` | Time limit of a call, wait before a copy and, for the names step with HIGH, the output token limit, for each step and each thinking level |
 | `write.ts` | Text and HWPX output |
 | `editor.ts` | The editor step (tested, not in `run.ts`): a text model edits the machine log with pairs from another episode |
 | `cliplayout.ts` | CLI: the layout with the camera file as the unit |
