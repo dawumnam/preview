@@ -4,7 +4,7 @@ Guidance for Claude Code in this repository.
 
 ## What this is
 
-The preview writer: the video of a day of raw footage goes in, the preview document (프리뷰 노트, HWPX and text) comes out. It is an experiment. Read `previewgen/README.md` before you change the method. It has every measurement of four rounds of work, and `previewgen/study/` has the scripts that made them.
+The preview writer: the video of a day of raw footage goes in, the preview document (프리뷰 노트, HWPX and text) comes out. It is an experiment. Read `previewgen/README.md` (the method now, the files) and `previewgen/HISTORY.md` before you change the method. `HISTORY.md` has every measurement of four rounds of work and of the runs of 1125 and 1129. `previewgen/study/` has the scripts that made them, and `previewgen/study/README.md` has one line for each script.
 
 ## Commands
 
@@ -18,7 +18,7 @@ bun previewgen/score.ts <windows.json> <human preview .hwpx> [--list]           
 bun previewgen/study/peek.ts <id> <work dir | gen.json> <from s> <to s> [--shots]   # human preview and machine log side by side
 bun previewgen/study/dev_run.ts <tag>                                             # the watch step on the test stretches (about 5.7 USD)
 bun previewgen/study/dev_eval.ts <tag>=<id>:<file>,...                            # score those runs
-bun previewgen/study/retag.ts <out dir> <id> <template .hwpx> <old tag> <new tag>   # write a saved document again with another language tag, no model call
+bun previewgen/tools/retag.ts <out dir> <id> <template .hwpx> <old tag> <new tag>   # write a saved document again with another language tag, no model call
 ```
 
 A run of `run.ts` costs about 4.2 USD for each hour of video with `gemini-4-neon` and the thinking level HIGH (the default). This is the token count of one run: 1125, 183 minutes, 12.80 USD (12.24 USD for the watch step, 0.56 USD for the two text calls). Thinking tokens are 83% of the output.
@@ -31,6 +31,13 @@ A run of `run.ts` costs about 4.2 USD for each hour of video with `gemini-4-neon
 - The prompt of the watch step names Georgian if `--language` is not given. For footage of another country give `--language` (now only `it`); a new language is one line in `LANGUAGES` in `previewgen/prompt.ts`. The tag `이` for Italian is not from a human preview.
 - A call stops after two answers that were cut at the output limit (`finishReason=MAX_TOKENS`), and the error names the limit.
 - The time limits of the calls for each thinking level are in `previewgen/limits.ts`, and the output token limit of the names step with HIGH (65536). The run of 1129 (1 December 2026) used the values for HIGH of the watch step, the names step and the scenes step. No run has used the value for HIGH of the editor step.
+
+## Layout
+
+- `previewgen/*.ts`: the steps of `run.ts`, and the modules that the tests and the study scripts use (`gt.ts`, `score.ts`, `editor.ts`, `cliplayout.ts`).
+- `previewgen/tools/`: small commands on saved runs, with no model call (`show.ts`, `rescore.ts`, `retag.ts`, `checklayout.ts`, `people.ts`, `showprompt.ts`).
+- `previewgen/study/`: `dev_run.ts`, `dev_eval.ts`, `peek.ts` and `lib.ts`, and one folder for each subject: `writer/` (the habits of the writer), `shots/` (the choice of the shot lines), `scenes/`, `editor/`, `py/`.
+- A new study script goes into the folder of its subject, with one line in `previewgen/study/README.md`.
 
 ## Data (not in git)
 
