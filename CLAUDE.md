@@ -11,13 +11,14 @@ The preview writer: the video of a day of raw footage goes in, the preview docum
 Run all commands from the project root. Bun reads `GEMINI_API_KEY` from `.env` (a link to `../preview-translation/.env`). Never print the content of `.env`.
 
 ```bash
-bun previewgen/run.ts <video>.mp4 --template <earlier preview .hwp|.hwpx> --out <dir> [--reference <human preview .hwpx>] [--thinking LOW|MEDIUM|HIGH]
-bun test                                    # 19 tests
+bun previewgen/run.ts <video>.mp4 --template <earlier preview .hwp|.hwpx> --out <dir> [--reference <human preview .hwpx>] [--thinking LOW|MEDIUM|HIGH] [--language ka|it]
+bun test                                    # 22 tests
 bunx tsc --noEmit -p .                      # type check
 bun previewgen/score.ts <windows.json> <human preview .hwpx> [--list]             # score a saved run, no model call
 bun previewgen/study/peek.ts <id> <work dir | gen.json> <from s> <to s> [--shots]   # human preview and machine log side by side
 bun previewgen/study/dev_run.ts <tag>                                             # the watch step on the test stretches (about 5.7 USD)
 bun previewgen/study/dev_eval.ts <tag>=<id>:<file>,...                            # score those runs
+bun previewgen/study/retag.ts <out dir> <id> <template .hwpx> <old tag> <new tag>   # write a saved document again with another language tag, no model call
 ```
 
 A run of `run.ts` costs about 4.2 USD for each hour of video with `gemini-4-neon` and the thinking level HIGH (the default). This is the token count of one run: 1125, 183 minutes, 12.80 USD (12.24 USD for the watch step, 0.56 USD for the two text calls). Thinking tokens are 83% of the output.
@@ -26,7 +27,10 @@ A run of `run.ts` costs about 4.2 USD for each hour of video with `gemini-4-neon
 - The 5.7 USD for `dev_run.ts` is an estimate: 85 minutes at the 4.0 USD for each hour that the watch step of the 1125 run cost. It was about 1.6 USD with `gemini-4-argon` and the level LOW.
 - With `--thinking LOW` the estimate is 1.8 USD for each hour (the token counts of the `gemini-4-argon` runs at the price of `gemini-4-neon`; no run was made).
 - A second run on the same output directory with the same settings uses the saved windows and makes only the two text calls.
-- The time limits of the calls for each thinking level are in `previewgen/limits.ts`. No run has used the values for HIGH.
+- The 1129 run (183 minutes, 1 December 2026): 11.91 USD for the watch step. The names step got no answer with the limits of that time, and the text steps cost 3.85 USD. With the new limits the two text calls cost 0.91 USD.
+- The prompt of the watch step names Georgian if `--language` is not given. For footage of another country give `--language` (now only `it`); a new language is one line in `LANGUAGES` in `previewgen/prompt.ts`. The tag `이` for Italian is not from a human preview.
+- A call stops after two answers that were cut at the output limit (`finishReason=MAX_TOKENS`), and the error names the limit.
+- The time limits of the calls for each thinking level are in `previewgen/limits.ts`, and the output token limit of the names step with HIGH (65536). The run of 1129 (1 December 2026) used the values for HIGH of the watch step, the names step and the scenes step. No run has used the value for HIGH of the editor step.
 
 ## Data (not in git)
 
@@ -34,6 +38,8 @@ A run of `run.ts` costs about 4.2 USD for each hour of video with `gemini-4-neon
 - `exp/previewgen/gt/<id>.hwpx`: the human previews. `scores/<id>.txt`: the ffmpeg scene score of each frame.
 - `exp/previewgen/out4/`: the current full runs of 1022 and 1103. `out/`, `out2/`: runs of the earlier rounds. `p5/`: the test stretches of the fourth round. `p6/`: the picture-only pass of 1103 and the editor outputs.
 - `exp/previewgen/out_1125/`: the run of `1125아부루초 양치기.mp4` (30 November 2026). It is not a Georgia video, it has no human preview, and its template was the 1103 preview.
+- `exp/previewgen/out_1129/`: the run of `1129트라보키.mp4` (1 December 2026), also Italian footage with no human preview and with the 1103 template. `first_try/`: the output before the names step got an answer. `language_check/`: two windows with the Italian prompt.
+- The watch step of 1125 and 1129 had the Georgian prompt. Their documents were written again with the tag `@@(이)` (`retag.ts`; the copies with `@@(조)` are in `before_tag/`). Their `windows.json` still have `조`: a new run of `run.ts` on them with no `--language` gives `@@(조)` again, and a run with `--language it` makes the watch step again.
 - The decoded sound (`audio.pcm`) and the clips of the runs before `out4/` were deleted on 30 November 2026. A new run makes them again from the video with ffmpeg, with no model call.
 - `auto_preview/`: sample documents for the user.
 - Python study scripts (`previewgen/study/py/`): run them with `python3 -I`; the packages are in `requirements.txt` there.
@@ -44,7 +50,7 @@ A run of `run.ts` costs about 4.2 USD for each hour of video with `gemini-4-neon
 - One writer made all nine previews. There is no written guideline, and no footage that two writers previewed.
 - Editors do not accept more shot lines than the writer makes.
 - Timecode lines must stand where the writer puts them. The layout with one head line for each camera file (`--by-camera-file`) is not the target.
-- Mind the cost. About 44.3 USD are spent on the user's Gemini key (31.5 USD before the 1125 run, and 12.80 USD for it by the count of the run). Say the expected cost before a run above a few USD, and report what was spent.
+- Mind the cost. About 62.2 USD are spent on the user's Gemini key (31.5 USD before the 1125 run, 12.80 USD for it by the count of the run, and 17.94 USD for the 1129 run: 15.76 USD and 0.91 USD by the count of its two runs, and 1.27 USD for two checks, calculated from their token counts). Say the expected cost before a run above a few USD, and report what was spent.
 - The thinking level stays HIGH (30 November 2026, after the 1125 run cost 12.80 USD against an estimate of 5.5 USD).
 
 ## What is known
