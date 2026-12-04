@@ -328,6 +328,13 @@ test("language of the shoot: Georgian by default, another language on request", 
   expect(italian).toContain("They speak Italian (it), sometimes English (en).");
   expect(italian).not.toContain("Georgian");
   expect(italian).not.toContain("Russian");
+  // The speech rules and the example name the code of the language of the shoot.
+  expect(georgian).toContain('Foreign language ("ka", "en", "ru", "other")');
+  expect(georgian).toContain("코 (ka, take):");
+  expect(italian).toContain('Foreign language ("it", "en", "other")');
+  expect(italian).toContain("코 (it, take):");
+  expect(italian).not.toMatch(/\bka\b/);
+  expect(italian).not.toMatch(/\bru\b/);
   expect(logSchema()).toBe(LOG_SCHEMA);
   expect(logSchema("it").properties.lines.items.properties.lang.description).toContain("it (Italian)");
   expect(LOG_SCHEMA.properties.lines.items.properties.lang.description).toContain("ka (Georgian)");
@@ -340,6 +347,10 @@ test("language of the shoot: Georgian by default, another language on request", 
   const raw = { people: [], lines: ["it", "other", "en"].map((lang, i) => ({ t: `00:0${i}`, kind: "speech" as const, speaker: "검남", lang, use: "take" as const, text: "" })) };
   expect(toPreviewLines(raw, 0, 60, "it").map((l) => l.lang)).toEqual(["이", "이", "영"]);
   expect(toPreviewLines(raw, 0, 60).map((l) => l.lang)).toEqual(["이", "조", "영"]);
+  // Georgian speech is not expected in an Italian shoot: a turn with the code "ka" gets the tag of the shoot.
+  const copied = { people: [], lines: ["ka", "ru"].map((lang, i) => ({ t: `00:0${i}`, kind: "speech" as const, speaker: "검남", lang, use: "take" as const, text: "" })) };
+  expect(toPreviewLines(copied, 0, 60, "it").map((l) => l.lang)).toEqual(["이", "러"]);
+  expect(toPreviewLines(copied, 0, 60).map((l) => l.lang)).toEqual(["조", "러"]);
 });
 
 test("shot rules: the writer's habits by default, the rules of the second round on request", () => {
