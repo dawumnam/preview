@@ -130,7 +130,7 @@ export function castFromAnswer(notes: Note[], answer: CastAnswer | undefined): C
 export async function unifyCast(windows: WindowOut[], model: string, thinking: Thinking = "HIGH"): Promise<CastResult> {
   const notes = castNotes(windows);
   if (!notes.length) return { rename: new Map(), persons: [] };
-  const r = await callJson<CastAnswer>({ model, parts: [{ text: buildCastPrompt(notes) }], schema: CAST_SCHEMA, thinkingLevel: thinking, ...limits("cast", thinking), label: "cast" });
+  const r = await callJson<CastAnswer>({ model, parts: [{ text: buildCastPrompt(notes) }], schema: CAST_SCHEMA, thinkingLevel: thinking, ...limits("cast", thinking, model), label: "cast" });
   if (!r.value?.persons) console.error(`NOTE: no answer for the cast (${r.error ?? r.blocked ?? "empty"}); the labels stay as each window wrote them.`);
   return castFromAnswer(notes, r.value);
 }

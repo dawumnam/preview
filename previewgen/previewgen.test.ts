@@ -380,6 +380,9 @@ test("time limits: a higher thinking level gets more time, and its copy starts l
   expect(limits("cast", "HIGH").maxOutputTokens!).toBeGreaterThan(36_815);
   expect((limits("cast", "HIGH").hedgeAfterMs as number[])[0]).toBeGreaterThan(290_000);
   expect(limits("cast", "LOW").maxOutputTokens).toBeUndefined();
+  // gemini-4-argon refuses more than 32768 output tokens, and a refused request is not tried again.
+  expect(limits("cast", "HIGH", "gemini-4-argon").maxOutputTokens!).toBeLessThanOrEqual(32_768);
+  expect(limits("cast", "HIGH", "gemini-4-neon").maxOutputTokens).toBe(limits("cast", "HIGH").maxOutputTokens);
 });
 
 test("a call with no answer: the error shows the cause of each try when the causes differ", async () => {
@@ -411,6 +414,16 @@ test("a cut answer: the call stops after the second one and names the output lim
     expect(r.attempts).toBe(2);
     expect(r.error).toContain("finishReason=MAX_TOKENS (after 2 tries)");
     expect(r.error).toContain("output limit of 100 tokens");
+
+    // A cut answer while a copy is on its way: the try ends at once and the copy is stopped, so two tries are two cut answers.
+    const hang = (init: any) => new Promise<Response>((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+    sent = 0;
+    globalThis.fetch = ((_: any, init: any) => (++sent % 2 === 1 ? new Promise((r) => setTimeout(() => r(cut()), 40)) : hang(init))) as any;
+    const c = await callJson({ model: "test-cut-copy", parts: [{ text: "x" }], schema: {}, attempts: 4, timeoutMs: 5000, hedgeAfterMs: [10] });
+    expect(sent).toBe(4);
+    expect(c.error).toContain("finishReason=MAX_TOKENS (after 2 tries)");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(usageReport()["test-cut-copy"]).toMatchObject({ calls: 2, lost: { cancelled: 2 } });
   } finally {
     globalThis.fetch = realFetch;
   }
