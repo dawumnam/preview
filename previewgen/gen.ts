@@ -135,6 +135,8 @@ function clipSeconds(t: string): number | null {
 /**
  * Model lines of one window → preview lines with times from the start of the video.
  * A foreign-language turn with a code that has no tag gets the tag of `language`, the main foreign language of the shoot.
+ * In a shoot of another language, a turn with the code "ka" (the code of the default prompt) also gets the tag of
+ * the shoot: Georgian speech is not expected there.
  */
 export function toPreviewLines(raw: RawWindow, start: number, end: number, language: string = DEFAULT_LANGUAGE): PreviewLine[] {
   const out: PreviewLine[] = [];
@@ -150,7 +152,8 @@ export function toPreviewLines(raw: RawWindow, start: number, end: number, langu
     const speaker = (l.speaker ?? "").trim() || "?";
     const lang = (l.lang ?? "").trim().toLowerCase();
     const use = l.use === "ask" || l.use === "direct" ? l.use : "take";
-    if (lang && lang !== "ko") out.push({ tc, kind: "foreign", speaker, text: "", lang: LANG_CODE[lang] ?? LANGUAGES[language].tag, use });
+    const code = lang === DEFAULT_LANGUAGE ? language : lang;
+    if (lang && lang !== "ko") out.push({ tc, kind: "foreign", speaker, text: "", lang: LANG_CODE[code] ?? LANGUAGES[language].tag, use });
     else if (text) out.push({ tc, kind: "speech", speaker, text, use });
   }
   // A stable sort: lines with the same second keep the order of the model.
@@ -244,7 +247,7 @@ async function main() {
   const media = process.argv[2];
   const outPath = arg("out");
   if (!media || media.startsWith("--") || !outPath) {
-    console.error("Usage: bun previewgen/gen.ts <video> --out <file.json> [--from s] [--to s] [--window s] [--model m] [--thinking L] [--fps n] [--res L]");
+    console.error("Usage: bun previewgen/gen.ts <video> --out <file.json> [--from s] [--to s] [--window s] [--model m] [--thinking L] [--fps n] [--res L] [--about \"<text>\"] [--cast \"<text>\"] [--tag <name>] [--language ka|it]");
     process.exit(1);
   }
   const settings: GenSettings = {

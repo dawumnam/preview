@@ -291,4 +291,5 @@ Changes after this run:
 
 - `limits.ts`: the output token limit and the longer time limit of the names step with HIGH.
 - `--language` (`prompt.ts`, `gen.ts`, `run.ts`). The prompt for Georgian is the same text as before.
+- 4 December 2026: in the prompt for another language, the speech rules and the example now name the code of that language (`it`), not `ka`. The check of the two windows above used the earlier text, which had `ka` there. No run has used the new text.
 - `src/llm.ts`: a call stops after two answers that were cut at the output limit, and the error of a call shows the cause of each try when the causes differ.

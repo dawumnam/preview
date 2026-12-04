@@ -203,6 +203,8 @@ export function buildLogPrompt(o: PromptOptions): string {
   const language = o.language ?? DEFAULT_LANGUAGE;
   const languageName = LANGUAGES[language].name;
   // The sentence for Georgian is the tested one. Russian is named there because Georgian locals speak it at times.
+  // The speech rules and the example name the code of the language of the shoot. For Georgian they are the tested text, with no change.
+  const withCode = (text: string) => (language === DEFAULT_LANGUAGE ? text : text.replaceAll('("ka", "en", "ru", "other")', `("${language}", "en", "other")`).replaceAll("(ka, ", `(${language}, `));
   const localsSpeak = language === DEFAULT_LANGUAGE ? "They speak Georgian (ka), sometimes Russian (ru) or English (en)." : `They speak ${languageName} (${language}), sometimes English (en).`;
   return `You are a 프리뷰어 (footage logger) for a Korean TV travel documentary. The clip is ${dur} seconds of raw footage ${speech ? "with sound" : "with no sound"}. Write the 프리뷰 노트 (preview log) for it: ${speech ? "one entry for each shot and one entry for each spoken turn" : "one entry for each shot (the spoken turns are logged in another step)"}, in time order. Editors use the log to find footage without watching it. It must be complete, and the times must be right.
 ${o.examples ? `\nBefore this clip you got ${o.examples} examples: clips of other days of the same programme, each with the ${speech ? "log" : "shot entries"} that a 프리뷰어 wrote for it. Study at which moments the 프리뷰어 writes an entry and at which moments not, and how many entries there are for each minute of footage of each kind (scenery shots, an activity, people who stand and talk). Log this clip in the same way: the same kind of moments, and about the same count of entries for each minute.\n` : ""}${o.about ? `\n## About this shoot\n${o.about}\n` : ""}
@@ -235,9 +237,9 @@ ${o.rules === "round2" ? shotCasesRound2(o, cuts.length > 0, speech) : shotCases
 - Put ? after a word when you are not sure what the thing is: 창고? 로 들어가는 tr
 Use plain words for what is seen (집, 마당, 빵). Do not use local names that you only know from the talk. Do not write sentences, and do not write what people say here.
 
-${speech ? SPEECH_RULES : ""}## Example
+${speech ? withCode(SPEECH_RULES) : ""}## Example
 A stretch of a log in a short notation (${speech ? "`[time] shot: text` and `[time] speaker (lang, use): text`" : "`[time] shot: text`"}):
-${speech ? EXAMPLE : EXAMPLE.split("\n").filter((l) => l.includes("] shot: ")).join("\n")}
+${speech ? withCode(EXAMPLE) : EXAMPLE.split("\n").filter((l) => l.includes("] shot: ")).join("\n")}
 
 ## Output
 Return \`people\` (each local in the clip: label, look, role) and \`lines\` (${speech ? "all entries" : "the shot entries"} in time order). \`t\` is MM:SS from the start of this clip, between 00:00 and ${mmss(dur)}.`;
