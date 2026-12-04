@@ -34,16 +34,28 @@ const LIMITS: Record<Step, Record<Thinking, [number, number]>> = {
 /**
  * Output tokens (thinking and answer together) where the default of
  * `callJson` (32768) is too small. `gemini-4-neon` accepts 65536. It is not
- * checked if other models accept it: `gemini-4-argon` refused more than 32768.
+ * checked if other models accept it.
  */
 const OUTPUT_TOKENS: Partial<Record<Step, Partial<Record<Thinking, number>>>> = {
   cast: { HIGH: 65536 },
 };
 
-/** The time limit, the wait before a copy and, where it is set, the output token limit, as options of `callJson`. */
-export function limits(step: Step, level: Thinking): Pick<CallOptions, "timeoutMs" | "hedgeAfterMs" | "maxOutputTokens"> {
+/**
+ * The highest output token limit of a model that refuses a request above it.
+ * Such a refusal (HTTP 400) is not tried again, so the step would get no answer.
+ * `gemini-4-argon` refused more than 32768 on a non-streaming call.
+ */
+const MODEL_OUTPUT_TOKENS: Record<string, number> = { "gemini-4-argon": 32768 };
+
+/**
+ * The time limit, the wait before a copy and, where it is set, the output token limit, as options of `callJson`.
+ * Give `model` when the step can run with a model other than the default: the output token limit stays at or below the limit of that model.
+ */
+export function limits(step: Step, level: Thinking, model?: string): Pick<CallOptions, "timeoutMs" | "hedgeAfterMs" | "maxOutputTokens"> {
   const [limit, copy] = LIMITS[step][level];
-  const maxOutputTokens = OUTPUT_TOKENS[step]?.[level];
+  const wanted = OUTPUT_TOKENS[step]?.[level];
+  const highest = model ? MODEL_OUTPUT_TOKENS[model] : undefined;
+  const maxOutputTokens = wanted && highest ? Math.min(wanted, highest) : wanted;
   return { timeoutMs: limit * 1000, hedgeAfterMs: [copy * 1000], ...(maxOutputTokens ? { maxOutputTokens } : {}) };
 }
 

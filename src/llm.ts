@@ -207,6 +207,8 @@ function hedged<T>(o: CallOptions, lane: Lane): Promise<Once<T>> {
   const delays = o.hedgeAfterMs === undefined ? [] : [o.hedgeAfterMs].flat();
   const ctl = new AbortController();
   const usable = (r: Once<T>) => "value" in r || "blocked" in r || "fatal" in r;
+  // A cut answer is billed up to the output limit, and a copy of the same request is most often cut too.
+  const cut = (r: Once<T>) => "retry" in r && r.retry === CUT;
   return new Promise<Once<T>>((resolve) => {
     const timers: ReturnType<typeof setTimeout>[] = [];
     let inFlight = 0;
@@ -226,8 +228,9 @@ function hedged<T>(o: CallOptions, lane: Lane): Promise<Once<T>> {
         inFlight--;
         if (copy) lane.release();
         // A failure counts only when no copy is still on its way. Then the
-        // caller's retry (with backoff) takes over.
-        if (usable(r) || inFlight === 0) finish(r);
+        // caller's retry (with backoff) takes over. A cut answer counts at
+        // once and stops the copies, so that the caller counts each cut answer.
+        if (usable(r) || cut(r) || inFlight === 0) finish(r);
       });
     };
     launch(false);
@@ -269,6 +272,6 @@ export async function callJson<T>(o: CallOptions): Promise<CallResult<T>> {
   // Tries can fail for different causes (a cut answer, then a time limit): the message shows each of them.
   const same = causes.every((c) => c === causes[0]);
   const why = same ? (causes[0] ?? "") : causes.map((c, i) => `try ${i + 1}: ${c}`).join("; ");
-  const cut = causes.includes(CUT) ? `; an answer was cut at the output limit of ${o.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS} tokens (thinking and answer together), set maxOutputTokens higher for this call` : "";
+  const cut = causes.includes(CUT) ? `; an answer was cut at the output limit of ${o.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS} tokens (thinking and answer together); if the model accepts a higher limit, set maxOutputTokens higher for this call` : "";
   return { error: `${o.label ?? o.model}: ${why} (after ${causes.length} tries)${cut}`, latencyMs: performance.now() - t0, attempts: causes.length };
 }
